@@ -16,7 +16,7 @@ window.OBSCURA_TOPICS = [
 
 {id:'europe',cat:'Geography',q:'Name a country in Europe',a:`
 1: France, Germany, Spain, Italy, United Kingdom/UK/Britain/Great Britain
-2: Portugal, Greece, Netherlands/Holland, Belgium, Switzerland, Austria, Sweden, Norway, Denmark, Finland, Poland, Ireland, Russia, Ukraine, England, Iceland
+2: Portugal, Greece, Netherlands/Holland, Belgium, Switzerland/Swiss, Austria, Sweden, Norway, Denmark, Finland, Poland, Ireland, Russia, Ukraine, England, Iceland
 3: Czech Republic/Czechia, Hungary, Romania, Croatia, Serbia, Bulgaria, Scotland, Wales, Turkey/Türkiye/Turkiye, Slovakia, Belarus, Estonia, Latvia, Lithuania, Luxembourg, Monaco, Northern Ireland
 4: Slovenia, Bosnia and Herzegovina/Bosnia, Albania, North Macedonia/Macedonia, Montenegro, Moldova, Malta, Cyprus, Andorra, Liechtenstein, San Marino, Kosovo, Vatican City/Vatican/Holy See
 5: Georgia, Armenia, Azerbaijan, Kazakhstan`,
@@ -39,11 +39,11 @@ window.OBSCURA_TOPICS = [
  no:{hongkong:'A Special Administrative Region of China.',macau:'A Special Administrative Region of China.',tibet:'An autonomous region of China.',dubai:'A city/emirate in the UAE.'}},
 
 {id:'states',cat:'Geography',q:'Name a US state',a:`
-1: California, Texas, Florida, New York
-2: Washington, Hawaii, Alaska, Arizona, Nevada, Colorado, Illinois, Georgia, Ohio, Michigan, Massachusetts, Pennsylvania, New Jersey, Oregon, Utah, Louisiana, Tennessee, Virginia, North Carolina
-3: Montana, Idaho, Wyoming, Minnesota, Wisconsin, Indiana, Kentucky, Alabama, Mississippi, Missouri, Kansas, Oklahoma, New Mexico, South Carolina, Maryland, Connecticut, Maine, Vermont, Iowa, Nebraska, Arkansas, West Virginia
-4: North Dakota, South Dakota, New Hampshire, Rhode Island
-5: Delaware`,
+1: California/Cali/CA, Texas/TX, Florida/FL, New York/NY
+2: Washington/Washington State/WA, Hawaii/HI, Alaska/AK, Arizona/AZ, Nevada/NV, Colorado/CO, Illinois/IL, Georgia/GA, Ohio/OH, Michigan/MI, Massachusetts/Mass/MA, Pennsylvania/PA/Penn, New Jersey/Jersey/NJ, Oregon/OR, Utah/UT, Louisiana/LA, Tennessee/TN, Virginia/VA, North Carolina/NC
+3: Montana/MT, Idaho/ID, Wyoming/WY, Minnesota/MN, Wisconsin/WI, Indiana/IN, Kentucky/KY, Alabama/AL, Mississippi/MS, Missouri/MO, Kansas/KS, Oklahoma/OK, New Mexico/NM, South Carolina/SC, Maryland/MD, Connecticut/CT, Maine/ME, Vermont/VT, Iowa/IA, Nebraska/NE, Arkansas/AR, West Virginia/WV
+4: North Dakota/ND, South Dakota/SD, New Hampshire/NH, Rhode Island/RI
+5: Delaware/DE`,
  no:{puertorico:'A territory, not a state.',washingtondc:'A federal district, not a state.',dc:'A federal district, not a state.',guam:'A territory.'}},
 
 {id:'eucaps',cat:'Geography',q:'Name a European capital city',a:`
@@ -178,7 +178,7 @@ window.OBSCURA_TOPICS = [
 3: Hemlock, Larch, Hazel, Hawthorn, Holly, Linden/Lime/Basswood, Alder, Aspen, Juniper, Magnolia, Dogwood, Hickory, Rowan/Mountain ash, Plum, Pear, Peach, Lemon, Orange, Fig, Mango, Joshua tree, Dragon tree/Dragon blood tree, Acacia, Ebony, Rubber tree, Cork oak, Ginkgo, Monkey puzzle, Jacaranda, Hornbeam, Sassafras, Catalpa, Mulberry, Tamarind, Avocado, Coconut, Cottonwood
 4: Sweetgum, Tulip tree, Black locust/Locust, Honey locust, Horse chestnut/Buckeye, Persimmon, Pawpaw, Tupelo, Kapok/Ceiba, Balsa, Sandalwood, Rosewood, Neem, Mangrove, Wollemi pine, Bristlecone pine, Ironwood, Tree of heaven/Ailanthus, Paulownia, Medlar, Quince, Elder/Elderberry, Blackthorn/Sloe, Whitebeam, Serviceberry, Sumac, Osage orange, Hackberry, Boxelder, Laburnum, Dawn redwood, Bald cypress
 5: Quandong, Ombu, Kauri, Totara, Rimu, Pohutukawa, Jarrah, Karri, Sal, Deodar, Zelkova, Katsura, Wingnut, Yellowwood, Mopane, Marula, Moringa, Brazil nut, Coolibah, Cecropia, Idigbo, Wenge`,
- no:{bamboo:'Technically a grass!',banana:'A giant herb — no woody trunk.',bush:'Not a tree.',shrub:'Not a tree.'}},
+ no:{christmas:'Usually a fir, spruce or pine. Name the species!',christmastree:'Usually a fir, spruce or pine. Name the species!',bamboo:'Technically a grass!',banana:'A giant herb — no woody trunk.',bush:'Not a tree.',shrub:'Not a tree.'}},
 
 {id:'sharks',cat:'Nature',q:'Name a species of shark',a:`
 1: Great White/White shark, Hammerhead, Tiger shark/Tiger
@@ -311,7 +311,7 @@ window.OBSCURA_TOPICS = [
  no:{cent:'A subunit — name the currency.',penny:'A coin/subunit.',gold:'A commodity, not a currency.',vbucks:'In-game currency…  we\'ll allow it in spirit, not in points.'}},
 
 {id:'carbrands',cat:'Culture',q:'Name a car brand (current or defunct)',a:`
-1: Toyota, Ford, BMW, Honda, Mercedes-Benz/Mercedes, Tesla, Ferrari, Chevrolet/Chevy, Audi, Volkswagen/VW
+1: Toyota, Ford, BMW, Honda, Mercedes-Benz/Mercedes/Merc/Benz, Tesla, Ferrari, Chevrolet/Chevy, Audi, Volkswagen/VW
 2: Nissan, Hyundai, Kia, Porsche, Lamborghini, Jeep, Dodge, Subaru, Mazda, Volvo, Lexus, Jaguar, Land Rover/Range Rover, Fiat, Peugeot, Renault, Mitsubishi, Cadillac, Bentley, Rolls-Royce/Rolls Royce, Aston Martin, Maserati, Bugatti, Mini, Buick, GMC, Chrysler, Lincoln, Acura, Infiniti, Suzuki, McLaren, Alfa Romeo, Citroen/Citroën, Skoda/Škoda, Seat, Opel, Vauxhall, Ram, Rivian, Lotus
 3: Koenigsegg, Pagani, Genesis, Lucid, Polestar, BYD, Geely, Dacia, Lada, Tata, Mahindra, Proton, Holden, Saab, Pontiac, Oldsmobile, Plymouth, Saturn, Hummer, DeLorean, Smart, Daihatsu, Isuzu, Scion, Mercury, Cupra, Lancia, Abarth, Rover, MG, Morgan, Caterham, TVR, Trabant, Datsun, Maybach, Austin, Triumph, Daewoo, Fisker, Shelby, Rimac, NIO, Xpeng, Chery, Great Wall, SsangYong/KG Mobility, Studebaker, Packard, Tucker, Edsel, AMC, Yugo, Alpine, DS
 4: Perodua, Spyker, Noble, Ariel, Bristol, Wartburg, Hispano-Suiza, Li Auto, Haval, Hongqi, Changan, Karma, Hudson, Nash, Duesenberg, Cord, Auburn, Pierce-Arrow, Vector, Saleen, SSC, Hennessey, Zenvo, W Motors, De Tomaso, Iso, Bizzarrini, Autobianchi, Innocenti, Simca, Talbot, Panhard, Facel Vega, Matra, Venturi, Borgward, NSU, Horch, Wiesmann, Morris, Riley, Wolseley, Hillman, Sunbeam, Humber, Jensen, Reliant, AC, Austin-Healey/Healey, Lagonda, Daimler, Zastava, Moskvitch, GAZ/Volga, ZIL, UAZ, Tatra, FSO, Aro, Holden, Lynk & Co, Zeekr, Aiways, Togg
@@ -320,7 +320,7 @@ window.OBSCURA_TOPICS = [
 
 // ───────────────────────── SPORTS & GAMES ─────────────────────────
 {id:'olympics',cat:'Sports & Games',q:'Name an Olympic sport or discipline (past or present)',a:`
-1: Swimming, Athletics/Track and field/Track, Gymnastics, Basketball, Football/Soccer, Tennis
+1: Swimming, Athletics/Track and field/Track/Running/Sprinting, Gymnastics, Basketball, Football/Soccer, Tennis
 2: Boxing, Volleyball, Cycling, Diving, Wrestling, Rowing, Fencing, Judo, Archery, Weightlifting, Alpine skiing/Skiing, Figure skating/Skating, Ice hockey/Hockey, Snowboarding/Snowboard, Golf, Sailing, Table tennis/Ping pong, Badminton, Handball, Taekwondo, Equestrian/Dressage/Show jumping/Eventing, Shooting, Triathlon, Rugby/Rugby sevens, Water polo, Surfing, Skateboarding, Bobsleigh/Bobsled, Speed skating, Beach volleyball, Field hockey
 3: Canoeing/Kayaking/Canoe/Kayak/Canoe sprint/Canoe slalom, Modern pentathlon/Pentathlon, Curling, Luge, Skeleton, Biathlon, Sport climbing/Climbing, Breaking/Breakdancing, Karate, Softball, Baseball, BMX, Mountain biking, Artistic swimming/Synchronized swimming, Trampoline, Rhythmic gymnastics, Ski jumping, Cross-country skiing, Nordic combined, Freestyle skiing, Short track, Marathon swimming, Decathlon, Heptathlon, Marathon, Hurdles, Pole vault, High jump, Long jump, Triple jump, Shot put, Discus, Javelin, Hammer throw, Steeplechase, Race walking, Lacrosse, Flag football, Cricket, Squash, Moguls, Halfpipe, Slopestyle, Big air, Keirin, Omnium
 4: Tug of war, Polo, Croquet, Basque pelota/Pelota, Rackets, Jeu de paume/Real tennis, Powerboating/Motorboating, Roque, Live pigeon shooting, Rope climbing, Club swinging, Art competitions, Military patrol, Skijoring, Bandy, Ski ballet, Ski mountaineering, Ski cross, Snowboard cross, Mixed relay, Speed skiing, Kitesurfing/Kite foiling, Windsurfing, Madison
@@ -373,7 +373,7 @@ window.OBSCURA_TOPICS = [
  no:{gold:'A metal.',silver:'A metal.',platinum:'A metal.',crystal:'Too vague — which crystal?',glass:'Not a gemstone.',kryptonite:'Fictional.'}},
 
 {id:'languages',cat:'Science',q:'Name a programming language',a:`
-1: Python, JavaScript/JS, Java, C++/Cpp, C
+1: Python, JavaScript/JS, Java, C++/Cpp/C plus plus, C
 2: C#/C Sharp/CSharp, Ruby, PHP, Swift, Go/Golang, Rust, TypeScript/TS, Kotlin, SQL, R, Perl, Scala, MATLAB, Visual Basic/VB/VB.NET, Assembly/ASM, Objective-C/ObjC, Dart, Bash/Shell, Lua
 3: Haskell, Lisp/Common Lisp, Fortran, COBOL, Pascal, Scratch, Julia, Elixir, Erlang, Clojure, F#/F Sharp, OCaml, Prolog, Groovy, PowerShell, Delphi, Ada, Smalltalk, BASIC, Scheme, Racket, Zig, Nim, Crystal, Solidity, Elm, Logo, Apex, ABAP, VBA, Verilog, VHDL, Haxe, CoffeeScript, Mojo, Carbon, D, Processing
 4: APL, Forth, Brainfuck/BF, Malbolge, Whitespace, Befunge, Simula, ALGOL, PL/I/PLI, Modula-2/Modula, Oberon, Eiffel, Tcl, Rexx, AWK, J, K, Q, Idris, Agda, Coq/Rocq, Lean, Standard ML/SML/ML, Miranda, Io, Factor, Red, Rebol, Self, Hack, Chapel, Pony, V, Odin, Gleam, Roc, Unison, Ballerina, Raku, Pike, Squirrel, AutoHotkey, LabVIEW, Datalog, Mercury, ChucK, SuperCollider, GDScript, Vala, Hare, Jai, Fennel, Janet

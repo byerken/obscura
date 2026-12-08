@@ -40,8 +40,8 @@ This is an original game in the same genre as *Krillion*, the viral rarity-trivi
 | # | Improvement | Fixes |
 |---|---|---|
 | 1 | **Topic skip vote.** During the read window (and until someone locks an answer), anyone can vote to skip. If the threshold is met, the topic is swapped. The threshold is configurable: *more than half* (default), two-thirds, everyone, or any one player. You can also set max skips per game or turn skipping off. | 2 |
-| 2 | **Exploit-resistant spelling help.** Typo tolerance scales with word length (0 under 6 letters, 1 from 6, 2 from 10 in *Standard*). The first letter must match. Every correction must be **confirmed** by you. Corrected Star-tier-or-higher answers pay **60%**. Words you already tried in an earlier round **can't be auto-corrected again**. A test across all 52 topics × 15 junk words gave **0** corrections to Star tier or above. Choose Strict / Standard / Lenient. | 1 |
-| 3 | **Limited tries.** 3 wrong guesses per round by default (1/3/5/unlimited), so you can't spray guesses. | 1 |
+| 2 | **Forgiving answer checking that can't be farmed.** Typos, plurals, surnames ("Lincoln"), short forms ("swim", "Cali"), distinctive words ("Romeo"), numbers vs. Roman numerals ("Henry 8") and extra words ("an oak *tree*", "bald eagle", "a murder of crows") are all accepted automatically, with no confirm step. Against junk-word farming: the first letter must match, obvious answers get generous typo tolerance but rare ones need closer spelling, big corrections and partial names of Star+ answers pay **60%**, and a word you already tried in an earlier round only counts if it's spelled exactly. Choose Strict / Standard / Lenient. | 1 |
+| 3 | **Keep guessing.** Unlimited tries until the clock runs out by default; hosts can cap it at 1, 3 or 5. | — |
 | 4 | **Room appeals instead of an AI referee.** If your answer isn't on the list, you can appeal. After the round, the rest of the room votes, and a majority accepts it as a Star. It's transparent and social. | 3 |
 | 5 | **"Nope" explanations.** Common wrong answers get a one-line explanation ("A pterosaur, not a dinosaur", "Ends in -alogy!") | 4 |
 | 6 | **Ambiguity hints.** "Which Adams? John or John Quincy?" doesn't cost a try. | 5 |
@@ -67,7 +67,7 @@ Plus a +20 lone-star bonus (party). Room-approved appeals score as Stars.
 
 ## 4. Tech
 
-- `js/data.js`: 52 topics, ~4,800 answers with tiers, aliases, "nope" notes and ambiguity hints.
+- `js/data.js` + `js/data2.js`: 95 topics, ~13,700 answers with tiers, aliases, "nope" notes and ambiguity hints.
 - `js/engine.js`: normalisation (accents, articles, `C++`/`C#`, "Sea of …"), matching, typo distance (OSA), scoring, seeded RNG, custom-topic parser.
 - `js/game.js`: the host-authoritative state machine (classic + fuse, skip votes, appeals, lone-star). It can be unit-tested in Node.
 - `js/net.js`: party rooms with no game server. The host's browser runs the game. Guests and host exchange small JSON messages through free public MQTT-over-WebSocket brokers (HiveMQ, EMQX, Mosquitto, with automatic fallback). The room code is the topic. (WebRTC was tried first but failed on many NATs without a TURN server.)

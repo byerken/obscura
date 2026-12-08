@@ -15,7 +15,7 @@
     skipRule: 'majority', // 'majority' (>50%) | 'twothirds' | 'unanimous' | 'any'
     maxSkips: 3,
     spelling: 'standard', // 'strict' | 'standard' | 'lenient'
-    attempts: 3,          // wrong guesses allowed per round (0 = unlimited)
+    attempts: 0,          // wrong guesses allowed per round (0 = unlimited)
     uniqueBonus: true,    // +20 if nobody else in the room gave your answer
     appeals: true,        // rejected answers can be put to a room vote
     lives: 3,             // fuse mode
@@ -40,7 +40,7 @@
     o.timer = num(o.timer, 8, 90, 25);
     o.intro = num(o.intro, 2, 15, 5);
     o.maxSkips = num(o.maxSkips, 0, 10, 3);
-    o.attempts = num(o.attempts, 0, 10, 3);
+    o.attempts = num(o.attempts, 0, 10, 0);
     o.lives = num(o.lives, 1, 5, 3);
     o.fuseStart = num(o.fuseStart, 5, 40, 15);
     o.fuseMin = num(o.fuseMin, 3, o.fuseStart, 6);
@@ -238,11 +238,8 @@
       text = String(text || '').slice(0, 80);
       const r = E.match(this.topic, text, { spelling: this.s.spelling, recycled: p.hist });
       if (r.key) rs.tried.push(r.key);
-      if (r.ok && !r.fuzzy) this.lock(p, r, text);
-      else if (r.ok) {
-        rs.pending = { entry: r.entry, tier: r.tier, name: r.name, text, key: r.key };
-        rs.feedback = { kind: 'fuzzy', msg: `Did you mean “${r.name}”?`, tax: r.tier >= 3 };
-      } else {
+      if (r.ok) this.lock(p, r, text);
+      else {
         if (!r.free && r.reason !== 'empty') rs.attempts++;
         rs.pending = null;
         rs.feedback = { kind: r.reason, msg: r.msg, text };
@@ -271,7 +268,7 @@
       this.changed();
     }
     lock(p, r, text) {
-      p.rs.result = { entry: r.entry, tier: r.tier, name: r.name, fuzzy: !!r.fuzzy, text };
+      p.rs.result = { entry: r.entry, tier: r.tier, name: r.name, fuzzy: !!r.fuzzy, fixed: !!(r.fixed || r.fuzzy), text };
       p.rs.pending = null; p.rs.feedback = null;
     }
     checkAllDone() {
@@ -377,9 +374,8 @@
       text = String(text || '').slice(0, 80);
       const r = E.match(this.topic, text, { spelling: this.s.spelling, recycled: p.hist, used: f.used });
       if (r.key) rs.tried.push(r.key);
-      if (r.ok && !r.fuzzy) return this.fuseAccept(p, Object.assign({ text }, r));
-      if (r.ok) { rs.pending = { entry: r.entry, tier: r.tier, name: r.name, text, key: r.key }; rs.feedback = { kind: 'fuzzy', msg: `Did you mean “${r.name}”?`, tax: r.tier >= 3 }; }
-      else { rs.pending = null; rs.feedback = { kind: r.reason, msg: r.msg, text }; }
+      if (r.ok) return this.fuseAccept(p, Object.assign({ text }, r));
+      rs.pending = null; rs.feedback = { kind: r.reason, msg: r.msg, text };
       this.changed();
     }
     fuseAccept(p, r) {
@@ -391,7 +387,7 @@
       p.score += pts;
       p.tiers.push(r.tier);
       p.answers.push({ q: this.topic.q, answer: r.name, tier: r.tier, pts });
-      f.chain.push({ pid: p.id, player: p.name, answer: r.name, tier: r.tier, pts, fuzzy: !!r.fuzzy });
+      f.chain.push({ pid: p.id, player: p.name, answer: r.name, tier: r.tier, pts, fuzzy: !!r.fuzzy, text: r.text });
       p.rs.pending = null; p.rs.feedback = null;
       p.rs.tried.forEach(k => p.hist.add(k));
       f.turnLen = Math.max(this.s.fuseMin, f.turnLen - 1);

@@ -266,7 +266,7 @@
       { k: 'skipVote', label: party ? 'Topic skip vote' : 'Allow skipping topics', type: 'toggle' },
       { k: 'skipRule', label: 'Skip needs', type: 'select', opts: [['majority', 'More than half'], ['twothirds', 'Two-thirds'], ['unanimous', 'Everyone'], ['any', 'Any one player']], show: s => s.skipVote && party },
       { k: 'maxSkips', label: 'Max skips per game', type: 'select', opts: [1, 2, 3, 5, 10].map(n => [n, n]), show: s => s.skipVote },
-      { k: 'spelling', label: 'Spelling help', type: 'seg', opts: [['strict', 'Strict'], ['standard', 'Standard'], ['lenient', 'Lenient']], help: { strict: 'Exact spelling only (accents, caps, punctuation ignored).', standard: '1 typo for words of 6+ letters, 2 for 10+. You confirm every correction.', lenient: '1 typo from 4 letters, 2 from 8. You confirm every correction.' } },
+      { k: 'spelling', label: 'Spelling help', type: 'seg', opts: [['strict', 'Strict'], ['standard', 'Standard'], ['lenient', 'Lenient']], help: { strict: 'Exact spelling only (accents, caps, punctuation and filler words still ignored).', standard: 'Typos, surnames, plurals and short forms are accepted automatically. Rare answers need closer spelling.', lenient: 'Even more forgiving with typos.' } },
       { k: 'attempts', label: 'Tries per round', type: 'select', opts: [[1, '1'], [3, '3'], [5, '5'], [0, 'Unlimited']], show: s => s.mode === 'classic' },
       { k: 'uniqueBonus', label: 'Lone star bonus (+20 unique)', type: 'toggle', show: s => party && s.mode === 'classic' },
       { k: 'appeals', label: 'Room can vote to accept appeals', type: 'toggle', show: s => party && s.mode === 'classic' },
@@ -459,13 +459,9 @@
         const r = rs.result;
         if (r.miss) html = `<div class="fb locked miss">${tierBadge(0)} <span>No valid answer this round.</span></div>`;
         else if (r.appeal) html = `<div class="fb locked"><span class="badge appeal">⚖ Appeal</span> <span>“${esc(r.text)}” goes to a room vote after the round.</span></div>`;
-        else html = `<div class="fb locked">${tierBadge(r.tier)} <b>${esc(r.name)}</b> <span class="pts">+${r.pts}</span>${r.fuzzy && r.tier >= 3 ? ' <span class="tag">spelling tax</span>' : ''}<span class="muted small wait">Waiting for others…</span></div>`;
+        else html = `<div class="fb locked">${tierBadge(r.tier)} <b>${esc(r.name)}</b> <span class="pts">+${r.pts}</span>${r.fuzzy && r.tier >= 3 ? ' <span class="tag" title="Big spelling corrections and partial names of Star+ answers pay 60%">spelling tax</span>' : ''}${r.fixed && r.text ? ` <span class="muted small">(you typed “${esc(r.text)}”)</span>` : ''}<span class="muted small wait">Waiting for others…</span></div>`;
         if ((!prevRs || !prevRs.result) && !r.miss && !r.appeal) sfx.tier(r.tier);
         if ((!prevRs || !prevRs.result) && r.miss) sfx.miss();
-      } else if (rs.pending) {
-        html = `<div class="fb fuzzy"><span>Did you mean <b>${esc(rs.pending.name)}</b>?</span>
-          <button class="btn small primary" data-act="confirm" type="button">Yes, use it</button>
-          ${rs.feedback && rs.feedback.tax ? '<span class="muted small">Corrected Star+ answers pay 60%</span>' : '<span class="muted small">Enter again to accept, or fix it</span>'}</div>`;
       } else if (rs.feedback) {
         const f = rs.feedback;
         const left = v.mode === 'classic' && rs.max > 0 ? `<span class="muted small">${Math.max(0, rs.max - rs.attempts)} ${rs.max - rs.attempts === 1 ? 'try' : 'tries'} left</span>` : '';
@@ -480,7 +476,6 @@
   $('#feedback').addEventListener('click', e => {
     const b = e.target.closest('[data-act]'); if (!b) return;
     dispatch({ type: b.dataset.act });
-    if (b.dataset.act === 'confirm') input.value = '';
   });
 
   $('#answerForm').addEventListener('submit', e => {
@@ -488,7 +483,6 @@
     const text = input.value.trim();
     if (!text) return;
     const v = S.view;
-    if (v && v.rs && v.rs.pending && v.rs.pending.text === text) { dispatch({ type: 'confirm' }); input.value = ''; return; }
     dispatch({ type: 'submit', text });
     if (v && v.phase === 'fuse') setTimeout(() => { if (S.view && S.view.fuse && S.view.fuse.turn !== S.me) input.value = ''; }, 120);
   });
@@ -709,7 +703,7 @@
       S.view = null;
       return;
     }
-    startSolo({ settings: { mode: 'classic', rounds: 7, timer: 25, intro: 5, skipVote: true, maxSkips: 2, spelling: 'standard', attempts: 3, cats: CATS() }, seed: 'daily-' + d, daily: d, autostart: true });
+    startSolo({ settings: { mode: 'classic', rounds: 7, timer: 25, intro: 5, skipVote: true, maxSkips: 2, spelling: 'standard', attempts: 0, cats: CATS() }, seed: 'daily-' + d, daily: d, autostart: true });
   });
   $('#soloBtn').addEventListener('click', () => startSolo({ settings: store.get('settings', {}) }));
   $('#hostBtn').addEventListener('click', hostRoom);

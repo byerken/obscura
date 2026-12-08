@@ -164,7 +164,7 @@
   <ol class="rules">
     <li><b>Read the prompt.</b> “Name a chemical element.” Dozens of answers are correct.</li>
     <li><b>Go deep.</b> Obvious answers (Oxygen) are Moons, worth 10. Obscure ones (Praseodymium) are Quasars, worth 100.</li>
-    <li><b>One answer locks in.</b> You get 3 tries per round to land a valid one (adjustable).</li>
+    <li><b>One answer locks in.</b> Keep guessing until you land a valid one or time runs out. Typos, plurals, surnames and extra words like “oak <i>tree</i>” are fine.</li>
     <li><b>Don't like the topic?</b> Hit <em>Skip topic</em>. If more than half the room agrees (you can change the threshold), it's swapped.</li>
   </ol>
   <h3>Party extras</h3>
@@ -174,7 +174,7 @@
     <li><b>Fuse mode:</b> take turns naming answers before the fuse burns down. No repeats. The fuse shortens with every pass. Lose all lives and you're out.</li>
   </ul>
   <h3>Fair spelling</h3>
-  <p class="muted">Small typos are forgiven, but you'll always be asked to confirm a correction. Corrected answers at Star tier or higher pay 60%. Words you already tried in earlier rounds can't be auto-corrected again, so typing the same word into every prompt doesn't work here.</p>
+  <p class="muted">Typos are fixed for you automatically, and the answer you got is shown. Obvious answers are forgiven generously; rare ones need closer spelling, and big corrections at Star tier or higher pay 60%. A word you already tried in an earlier round only counts if it's spelled exactly, so typing the same word into every prompt doesn't work here.</p>
 </dialog>
 
 <dialog id="stats" class="modal">
@@ -198,6 +198,7 @@
 
 <script src="https://unpkg.com/mqtt@5.10.1/dist/mqtt.min.js" defer></script>
 <script src="js/data.js" defer></script>
+<script src="js/data2.js" defer></script>
 <script src="js/engine.js" defer></script>
 <script src="js/game.js" defer></script>
 <script src="js/net.js" defer></script>
