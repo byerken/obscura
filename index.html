@@ -55,10 +55,13 @@
       <article class="card party-card">
         <div class="eyebrow">Party · up to 12</div>
         <h2>Play with friends</h2>
-        <label class="field">
-          <span>Your name</span>
-          <input id="nameInput" maxlength="16" autocomplete="nickname" placeholder="Stargazer">
-        </label>
+        <div class="who-row">
+          <button class="avatar-pick" id="avatarBtn" type="button" aria-label="Choose your character" title="Choose your character"></button>
+          <label class="field">
+            <span>Your name</span>
+            <input id="nameInput" maxlength="16" autocomplete="nickname" placeholder="Stargazer">
+          </label>
+        </div>
         <div class="row">
           <button class="btn big" id="hostBtn">Host a room</button>
         </div>
@@ -130,6 +133,7 @@
     <div class="trail" id="trail" aria-label="Your rounds so far" hidden></div>
 
     <div class="stage">
+      <div class="arena" id="arena" hidden></div>
       <div class="timer" id="timerWrap" aria-hidden="true"><div class="timer-bar" id="timerBar"></div></div>
       <div class="prompt-card" id="promptCard">
         <div class="prompt-phase" id="phaseLabel">Get ready</div>
@@ -195,6 +199,18 @@
   <p class="muted small">Stored only in this browser. Obscura has no accounts, no ads, and no trackers.</p>
 </dialog>
 
+<dialog id="avatarDlg" class="modal">
+  <form method="dialog" class="modal-close"><button aria-label="Close">✕</button></form>
+  <h2>Pick your character</h2>
+  <div class="av-grid" id="avGrid" role="listbox" aria-label="Characters"></div>
+  <div class="av-photo">
+    <label class="btn" for="avFile">📷 Use your own photo</label>
+    <input type="file" id="avFile" accept="image/*" hidden>
+    <span id="avPhotoPrev"></span>
+  </div>
+  <p class="muted small">Photos are cropped to a small square thumbnail and sent only to the players in your room, through the same public relay the game uses. They aren't stored on any server.</p>
+</dialog>
+
 <div id="toast" class="toast" role="status" aria-live="polite"></div>
 
 <script src="https://unpkg.com/mqtt@5.10.1/dist/mqtt.min.js" defer></script>
@@ -204,6 +220,7 @@
 <script src="js/game.js" defer></script>
 <script src="js/net.js" defer></script>
 <script src="js/dive.js" defer></script>
+<script src="js/arena.js" defer></script>
 <script src="js/app.js" defer></script>
 </body>
 </html>

@@ -2,7 +2,7 @@
 (function () {
   'use strict';
   const E = window.Engine;
-  const { Game, DEFAULTS, clampSettings, CATS } = window.GameCore;
+  const { Game, DEFAULTS, clampSettings, CATS, AVATARS } = window.GameCore;
   const TIERS = E.TIERS;
   const $ = s => document.querySelector(s);
   const $$ = s => [...document.querySelectorAll(s)];
@@ -68,6 +68,7 @@
     try { await navigator.clipboard.writeText(text); toast('Copied to clipboard'); }
     catch (e) { window.prompt('Copy this:', text); }
   }
+  myName.peek = () => ($('#nameInput').value || store.get('name', '') || '?').trim();
   function myName() {
     let n = ($('#nameInput').value || '').trim();
     if (!n) { n = 'Stargazer ' + Math.floor(10 + Math.random() * 89); $('#nameInput').value = n; }
@@ -75,6 +76,75 @@
     return n.slice(0, 16);
   }
   function now() { return Date.now() + S.offset; }
+
+  // ---------- avatars ----------
+  const PHOTO_RE = /^data:image\/(jpeg|png|webp);base64,[A-Za-z0-9+/=]+$/;
+  const photos = new Map();   // hash -> data URL (yours and other players')
+  function myAvatar() {
+    let av = store.get('avatar', null);
+    if (av && av.startsWith('p:')) {
+      const d = store.get('photo', null);
+      if (d && PHOTO_RE.test(d)) photos.set(av.slice(2), d); else av = null;
+    }
+    if (!av || !(av.startsWith('p:') || (av.startsWith('e:') && AVATARS.includes(av.slice(2))))) {
+      av = 'e:' + AVATARS[Math.floor(Math.random() * AVATARS.length)];
+      store.set('avatar', av);
+    }
+    return av;
+  }
+  function myPhoto() { const av = myAvatar(); return av.startsWith('p:') && photos.has(av.slice(2)) ? { t: 'photo', h: av.slice(2), d: photos.get(av.slice(2)) } : null; }
+  function avatarHTML(p, cls) {
+    const av = p.av || '', hue = E.hashStr(p.id || p.name || '') % 360;
+    const label = esc(p.name || '');
+    if (av.startsWith('p:') && photos.has(av.slice(2))) return `<span class="avatar photo ${cls || ''}" role="img" aria-label="${label}" style="--h:${hue};background-image:url('${photos.get(av.slice(2))}')"></span>`;
+    if (av.startsWith('e:')) return `<span class="avatar emo ${cls || ''}" role="img" aria-label="${label}" style="--h:${hue}">${esc(av.slice(2))}</span>`;
+    return `<span class="avatar ${cls || ''}" style="--h:${hue}">${esc((p.name || '?')[0])}</span>`;
+  }
+  async function photoFromFile(file) {
+    const url = URL.createObjectURL(file);
+    try {
+      const img = await new Promise((res, rej) => { const i = new Image(); i.onload = () => res(i); i.onerror = rej; i.src = url; });
+      const sz = Math.min(img.naturalWidth, img.naturalHeight);
+      if (!sz) throw new Error('empty');
+      const c = document.createElement('canvas'); c.width = c.height = 112;
+      c.getContext('2d').drawImage(img, (img.naturalWidth - sz) / 2, (img.naturalHeight - sz) / 2, sz, sz, 0, 0, 112, 112);
+      return c.toDataURL('image/jpeg', 0.72);
+    } finally { URL.revokeObjectURL(url); }
+  }
+  function setMyAvatar(av, photo) {
+    if (photo) { store.set('photo', photo); photos.set(av.slice(2), photo); }
+    store.set('avatar', av);
+    renderAvatarBtn();
+    if (S.role === 'guest' && S.net && photo) S.net.send({ t: 'photo', h: av.slice(2), d: photo });
+    if (S.role) dispatch({ type: 'avatar', av });
+  }
+  function renderAvatarBtn() { $('#avatarBtn').innerHTML = avatarHTML({ id: 'me', name: myName.peek(), av: myAvatar() }); }
+  function openAvatarPicker() {
+    const cur = myAvatar();
+    $('#avGrid').innerHTML = AVATARS.map(a => `<button type="button" role="option" aria-selected="${cur === 'e:' + a}" data-av="${a}">${a}</button>`).join('');
+    const d = store.get('photo', null);
+    $('#avPhotoPrev').innerHTML = d && PHOTO_RE.test(d) ? `<button type="button" class="btn ghost small" data-usephoto="1">${avatarHTML({ id: 'me', name: 'Your photo', av: 'p:' + E.hashStr(d).toString(36) }, cur.startsWith('p:') ? 'sel' : '')}</button>` : '';
+    $('#avatarDlg').showModal();
+  }
+  $('#avatarBtn').addEventListener('click', openAvatarPicker);
+  $('#avGrid').addEventListener('click', e => {
+    const b = e.target.closest('[data-av]'); if (!b) return;
+    setMyAvatar('e:' + b.dataset.av); sfx.skip(); $('#avatarDlg').close();
+  });
+  $('#avPhotoPrev').addEventListener('click', e => {
+    if (!e.target.closest('[data-usephoto]')) return;
+    const d = store.get('photo', null); if (!d) return;
+    setMyAvatar('p:' + E.hashStr(d).toString(36), d); $('#avatarDlg').close();
+  });
+  $('#avFile').addEventListener('change', async e => {
+    const f = e.target.files && e.target.files[0]; e.target.value = '';
+    if (!f) return;
+    try {
+      const d = await photoFromFile(f);
+      setMyAvatar('p:' + E.hashStr(d).toString(36), d);
+      $('#avatarDlg').close(); toast('Photo set as your character');
+    } catch (err) { toast('Couldn\'t read that image. Try a JPEG or PNG.'); }
+  });
 
   // ---------- sound ----------
   let actx = null;
@@ -99,6 +169,7 @@
   };
 
   window.Dive.configure({ sound: () => prefs.sound, calm: () => prefs.motion });
+  window.Arena.configure({ sound: () => prefs.sound, calm: () => prefs.motion });
 
   // ---------- starfield ----------
   (function sky() {
@@ -147,7 +218,13 @@
       flushQueued = false;
       const g = S.game; if (!g) return;
       if (S.role === 'host' && S.net) {
-        for (const [conn, pid] of S.conns) S.net.send(conn, { t: 'view', seq: ++S.seq, v: g.view(pid) });
+        const need = [...g.players.values()].map(p => p.av || '').filter(av => av.startsWith('p:') && photos.has(av.slice(2))).map(av => av.slice(2));
+        for (const [conn, pid] of S.conns) {
+          const sent = conn.photosSent || (conn.photosSent = new Set());
+          const miss = need.filter(h => !sent.has(h));
+          if (miss.length) { const map = {}; miss.forEach(h => { map[h] = photos.get(h); sent.add(h); }); S.net.send(conn, { t: 'photos', map }); }
+          S.net.send(conn, { t: 'view', seq: ++S.seq, v: g.view(pid) });
+        }
       }
       receive(g.view(S.me));
     });
@@ -166,7 +243,7 @@
     S.role = 'solo'; S.me = 'me';
     S.challenge = opts.challenge || null;
     S.game = new Game({ settings: opts.settings, seed: opts.seed, solo: true, daily: opts.daily || null, custom: loadCustom(), onChange: onGameChange });
-    S.game.addPlayer('me', store.get('name', 'You') || 'You', true);
+    S.game.addPlayer('me', store.get('name', 'You') || 'You', true, myAvatar());
     if (opts.autostart) S.game.start('me'); else onGameChange();
   }
 
@@ -175,8 +252,8 @@
     const name = myName();
     teardown();
     S.role = 'host'; S.me = 'h-' + uid();
-    S.game = new Game({ settings: store.get('settings', {}), custom: loadCustom(), onChange: onGameChange });
-    S.game.addPlayer(S.me, name, true);
+    S.game = new Game({ settings: store.get('settings', { mode: 'fuse' }), custom: loadCustom(), onChange: onGameChange });
+    S.game.addPlayer(S.me, name, true, myAvatar());
     $('#hostBtn').disabled = true; $('#hostBtn').textContent = 'Opening room…';
     S.net = window.Net.host({
       onReady(api) {
@@ -195,8 +272,10 @@
           let pid = msg.pid && g.players.has(msg.pid) && !g.players.get(msg.pid).connected ? msg.pid : 'p-' + uid();
           S.conns.set(conn, pid);
           S.net.send(conn, { t: 'welcome', pid, code: S.net.code });
-          g.addPlayer(pid, msg.name, false);
+          g.addPlayer(pid, msg.name, false, msg.av);
           toast(`${String(msg.name || 'Someone').slice(0, 16)} joined`);
+        } else if (msg.t === 'photo') {
+          if (typeof msg.h === 'string' && /^[a-z0-9]{3,14}$/.test(msg.h) && typeof msg.d === 'string' && msg.d.length < 60000 && PHOTO_RE.test(msg.d) && E.hashStr(msg.d).toString(36) === msg.h) { photos.set(msg.h, msg.d); onGameChange(); }
         } else if (msg.t === 'act') {
           const pid = S.conns.get(conn);
           if (pid) S.game.handle(pid, msg.a);
@@ -225,10 +304,19 @@
     const reset = () => { $('#joinBtn').disabled = false; $('#joinBtn').textContent = 'Join'; };
     S.lastSeq = 0;
     S.net = window.Net.join(code, {
-      onOpen(api) { reset(); ss.set('cid.' + code, api.cid); api.send({ t: 'hello', name, pid: ss.get('pid.' + code) }); history.replaceState(null, '', BASE + '?room=' + code); },
+      onOpen(api) {
+        reset(); ss.set('cid.' + code, api.cid);
+        api.send({ t: 'hello', name, av: myAvatar(), pid: ss.get('pid.' + code) });
+        const ph = myPhoto(); if (ph) api.send(ph);   // after hello: the host ignores strangers
+        history.replaceState(null, '', BASE + '?room=' + code);
+      },
       onData(msg) {
         if (!msg || typeof msg !== 'object') return;
         if (msg.t === 'welcome') { S.me = msg.pid; ss.set('pid.' + code, msg.pid); }
+        else if (msg.t === 'photos' && msg.map && typeof msg.map === 'object') {
+          for (const [h, d] of Object.entries(msg.map)) if (/^[a-z0-9]{3,14}$/.test(h) && typeof d === 'string' && PHOTO_RE.test(d)) photos.set(h, d);
+          if (S.view) { const v = S.view; S.view = null; S.bodyHTML = null; receive(v); }
+        }
         else if (msg.t === 'view') {
           if (msg.seq && msg.seq <= S.lastSeq) return;
           S.lastSeq = msg.seq || 0;
@@ -328,7 +416,7 @@
     $('#customCard').hidden = !isHost;
     const live = v.players.filter(p => p.connected);
     $('#playerCount').textContent = `· ${live.length}`;
-    $('#lobbyPlayers').innerHTML = live.map(p => `<li><span class="avatar" style="--h:${E.hashStr(p.id) % 360}">${esc(p.name[0] || '?')}</span>${esc(p.name)}${p.host ? ' <span class="tag">host</span>' : ''}${p.id === v.me ? ' <span class="tag you">you</span>' : ''}</li>`).join('');
+    $('#lobbyPlayers').innerHTML = live.map(p => `<li>${avatarHTML(p)}${esc(p.name)}${p.host ? ' <span class="tag">host</span>' : ''}${p.id === v.me ? ' <span class="tag you">you</span><button class="btn tiny ghost chg" type="button" data-chg="1">Change character</button>' : ''}</li>`).join('');
     $('#lobbyHint').textContent = isHost ? (live.length < 2 ? 'Share the code or invite link. You can also start alone.' : 'Everyone in? Hit start.') : 'The host picks the settings.';
     $('#settingsRO').textContent = isHost ? '' : '(host controls)';
     renderSettings(v, isHost);
@@ -435,8 +523,34 @@
       }
     }
 
-    // sideboard
+    // sideboard + arena
     renderSide(v);
+    renderArena(v, prev);
+  }
+
+  function arenaOn(v) { return (!v.solo || v.mode === 'fuse') && ['intro', 'answer', 'reveal', 'fuse', 'boom'].includes(v.phase); }
+  function renderArena(v, prev) {
+    const el = $('#arena');
+    const on = arenaOn(v);
+    el.hidden = !on;
+    $('#game').classList.toggle('has-arena', on);
+    if (!on) return;
+    window.Arena.update(el, v, p => avatarHTML(p));
+    if (!prev) return;
+    // fuse: the holder ran out of time
+    if (prev.phase === 'fuse' && v.phase === 'boom' && v.boom) {
+      window.Arena.shoot([v.boom.pid], v.boom.out ? 'Out!' : '−1 ♥');
+    }
+    // fuse: an answer got through, the fuse passes on
+    if (prev.fuse && v.fuse && v.fuse.count > prev.fuse.count) {
+      const c = v.fuse.chain[v.fuse.chain.length - 1];
+      if (c) window.Arena.pass(c.pid);
+    }
+    // classic: the clock ran out on everyone who hadn't locked in
+    if (prev.phase === 'answer' && v.phase === 'reveal' && v.reveal) {
+      const missed = v.reveal.rows.filter(r => !r.answer && !r.appeal).map(r => r.pid);
+      if (missed.length) window.Arena.shoot(missed, 'Too slow!'); else window.Arena.phew();
+    }
   }
 
   // ---------- the plunge (answer reveal), score count-up, round trail ----------
@@ -495,6 +609,7 @@
     S.dived = key;
     if ((r && r.appeal) || (row && row.appeal)) return;
     const miss = r ? !!r.miss : !row.answer;
+    if (miss && !v.solo) return;   // the arena creature handles misses in party games
     const tier = miss ? 0 : (r ? r.tier : row.tier);
     const before = v.phase === 'reveal' ? (v.myTiers || []).slice(0, -1) : (v.myTiers || []);
     let streak = 0;
@@ -643,7 +758,7 @@
       const status = v.phase === 'answer' ? (p.done ? '<span class="dot ok" title="Answered">●</span>' : '<span class="dot" title="Thinking">○</span>')
         : v.mode === 'fuse' ? `<span class="lives">${'◆'.repeat(Math.max(0, p.lives))}${'◇'.repeat(Math.max(0, v.s.lives - Math.max(0, p.lives)))}</span>` : '';
       const turn = v.fuse && v.fuse.turn === p.id && v.phase === 'fuse';
-      return `<li class="${p.id === v.me ? 'me' : ''} ${p.out ? 'out' : ''} ${turn ? 'turn' : ''} ${p.connected ? '' : 'gone'}"><span class="avatar" style="--h:${E.hashStr(p.id) % 360}">${esc(p.name[0] || '?')}</span><span class="nm">${esc(p.name)}${p.skip ? ' <span title="Voted to skip">↷</span>' : ''}</span>${status}<span class="sc">${p.score}</span></li>`;
+      return `<li class="${p.id === v.me ? 'me' : ''} ${p.out ? 'out' : ''} ${turn ? 'turn' : ''} ${p.connected ? '' : 'gone'}">${avatarHTML(p)}<span class="nm">${esc(p.name)}${p.skip ? ' <span title="Voted to skip">↷</span>' : ''}</span>${status}<span class="sc">${p.score}</span></li>`;
     }).join('');
   }
 
@@ -672,6 +787,10 @@
         S.autoSent = key;
         dispatch({ type: 'submit', text: input.value.trim() });
       }
+      if (!$('#arena').hidden) {
+        const swell = (v.phase === 'answer' || v.phase === 'fuse') ? Math.min(1, Math.max(0, 1 - rem / total)) : 0;
+        window.Arena.frame(swell, performance.now());
+      }
       const cd = document.querySelector('[data-countdown]');
       if (cd) cd.textContent = Math.max(0, Math.ceil((+cd.dataset.countdown - now()) / 1000));
     }
@@ -695,7 +814,7 @@
     const mine = v.final.find(f => f.pid === v.me) || v.final[0] || { score: 0, tiers: [], answers: [] };
     if (prev && prev.phase !== 'final') recordGame(v, mine);
     const multi = v.final.length > 1;
-    const podium = multi ? `<ol class="podium">${v.final.map(f => `<li class="${f.pid === v.me ? 'me' : ''} r${f.rank}"><span class="rk">${f.rank}</span><span class="avatar" style="--h:${E.hashStr(f.pid) % 360}">${esc(f.player[0] || '?')}</span><b>${esc(f.player)}</b><span class="em">${f.tiers.map(t => t ? TIERS[t].emoji : '⬛').join('')}</span><span class="sc">${f.score}</span></li>`).join('')}</ol>` : '';
+    const podium = multi ? `<ol class="podium">${v.final.map(f => `<li class="${f.pid === v.me ? 'me' : ''} r${f.rank}"><span class="rk">${f.rank}</span>${avatarHTML({ id: f.pid, name: f.player, av: f.av })}<b>${esc(f.player)}</b><span class="em">${f.tiers.map(t => t ? TIERS[t].emoji : '⬛').join('')}</span><span class="sc">${f.score}</span></li>`).join('')}</ol>` : '';
     const rank = scoreRank(mine.score, v);
     const breakdown = mine.answers.length ? `<ul class="breakdown">${mine.answers.map(a => `<li><span class="q">${esc(a.q)}</span><span class="a">${esc(a.answer)}</span>${tierBadge(a.tier)}<span class="pts">+${a.pts}</span></li>`).join('')}</ul>` : '';
     const ch = S.challenge;
@@ -766,7 +885,10 @@
   }
 
   // ---------- HOME ----------
+  $('#lobbyPlayers').addEventListener('click', e => { if (e.target.closest('[data-chg]')) openAvatarPicker(); });
+
   function renderHome() {
+    renderAvatarBtn();
     const d = todayStr();
     $('#dailyTitle').textContent = `Daily #${dailyNo(d)}`;
     const st = store.get('stats', {}) || {};

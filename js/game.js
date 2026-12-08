@@ -6,6 +6,14 @@
   const ALL = () => (root.OBSCURA_TOPICS || []);
 
   const CATS = () => [...new Set(ALL().map(t => t.cat))];
+  // preset characters; a player's avatar is 'e:<one of these>' or 'p:<photo hash>'
+  const AVATARS = ['🦊', '🐼', '🐸', '🦉', '🐙', '🦄', '🐯', '🐨', '🐧', '🦖', '🐵', '🐰', '👽', '🤖', '👻', '🐲', '🦁', '🐻', '🐷', '🦈', '🐝', '🦜', '🐢', '🦩', '🧙', '🧛', '🧜', '🥷', '🦸', '🧑‍🚀', '🐱', '🐶'];
+  function cleanAvatar(av) {
+    av = String(av || '');
+    if (av.startsWith('e:') && AVATARS.includes(av.slice(2))) return av;
+    if (/^p:[a-z0-9]{3,14}$/.test(av)) return av;
+    return '';
+  }
   const DEFAULTS = () => ({
     mode: 'classic',      // 'classic' (everyone answers, rarity scoring) | 'fuse' (pass the fuse, lives)
     rounds: 7,
@@ -85,11 +93,12 @@
     changed() { this.onChange(); }
 
     // ---------- players ----------
-    addPlayer(id, name, isHost) {
+    addPlayer(id, name, isHost, av) {
       name = String(name || 'Player').replace(/\s+/g, ' ').trim().slice(0, 16) || 'Player';
+      av = cleanAvatar(av);
       let p = this.players.get(id);
-      if (p) { p.connected = true; p.name = name; this.changed(); return p; }
-      p = { id, name, score: 0, lives: this.s.lives, connected: true, host: !!isHost, hist: new Set(), tiers: [], answers: [], out: false,
+      if (p) { p.connected = true; p.name = name; if (av) p.av = av; this.changed(); return p; }
+      p = { id, name, av, score: 0, lives: this.s.lives, connected: true, host: !!isHost, hist: new Set(), tiers: [], answers: [], out: false,
         spectator: this.phase !== 'lobby' && this.phase !== 'final' && this.s.mode === 'fuse', rs: null };
       this.players.set(id, p);
       this.order.push(id);
@@ -442,7 +451,7 @@
         const outRank = id => { const i = this.outOrder.indexOf(id); return i < 0 ? 1e9 : i; };
         standings = ps.sort((a, b) => (outRank(b.id) - outRank(a.id)) || (b.score - a.score));
       } else standings = ps.sort((a, b) => b.score - a.score);
-      this.final = standings.map((p, i) => ({ pid: p.id, player: p.name, score: p.score, tiers: p.tiers.slice(), answers: p.answers.slice(), rank: i + 1, out: p.out }));
+      this.final = standings.map((p, i) => ({ pid: p.id, player: p.name, av: p.av || '', score: p.score, tiers: p.tiers.slice(), answers: p.answers.slice(), rank: i + 1, out: p.out }));
       this.changed();
     }
 
@@ -451,6 +460,7 @@
       if (!a || typeof a !== 'object') return;
       switch (a.type) {
         case 'submit': return this.submit(id, a.text);
+        case 'avatar': { const p = this.players.get(id), av = cleanAvatar(a.av); if (p && av) { p.av = av; this.changed(); } return; }
         case 'confirm': return this.confirm(id);
         case 'appeal': return this.appeal(id);
         case 'skip': return this.voteSkip(id);
@@ -471,7 +481,7 @@
         seed: this.seed, s: Object.assign({}, this.s), round: this.round, rounds: this.s.rounds, mode: this.s.mode,
         ruleLabel: RULE_LABEL[this.s.skipRule], customCount: this.custom.length,
         players: this.order.map(pid => this.players.get(pid)).filter(Boolean).map(p => ({
-          id: p.id, name: p.name, score: p.score, lives: p.lives, connected: p.connected, host: p.host, out: p.out, spectator: p.spectator,
+          id: p.id, name: p.name, av: p.av || '', score: p.score, lives: p.lives, connected: p.connected, host: p.host, out: p.out, spectator: p.spectator,
           done: !!(p.rs && p.rs.result), skip: this.skipVotes.has(p.id),
         })),
       };
@@ -496,7 +506,7 @@
     }
   }
 
-  const api = { Game, DEFAULTS, clampSettings, RULE_LABEL, CATS };
+  const api = { Game, DEFAULTS, clampSettings, RULE_LABEL, CATS, AVATARS };
   if (typeof module !== 'undefined' && module.exports) module.exports = api;
   else root.GameCore = api;
 })(typeof window !== 'undefined' ? window : globalThis);
