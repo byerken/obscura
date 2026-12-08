@@ -1,0 +1,85 @@
+# Obscura
+
+**Name what nobody else sees.** A free, open-source, reverse-popularity trivia game for the browser. Every prompt has dozens of correct answers. Obvious ones are worth little, and the more obscure your correct answer, the more it scores.
+
+Play it at the GitHub Pages URL for this repo. It's a static site: no build step, no server, no accounts, no ads, no trackers.
+
+This is an original game in the same genre as *Krillion*, the viral rarity-trivia game. It has its own theme, scoring names and content, and it fixes several of Krillion's known problems (below).
+
+---
+
+## 1. How Krillion works
+
+| Part | How Krillion does it |
+|---|---|
+| Core loop | 7 open-ended prompts ("Name a type of cloud"), one answer each |
+| Timing | 3 s read lock, then a 25 s answer clock. Text in the box is auto-submitted at 0 |
+| Scoring | 6 hand-assigned tiers: Plankton 10 · Too Clever 15 · Schooler 30 · Rare 60 · Deep Cut 85 · One in a Krillion 100. Points become "depth" (1 pt = 10 m) |
+| Answer checking | Matches against a curated list (ignoring case and accents). Typos 1–2 letters off auto-correct. Unlisted answers go to an AI referee |
+| Modes | Daily (same for all, streaks, percentile), Unlimited (seeded IDs), themed packs |
+| Multiplayer | *Puffer Party*: turn-based "pass the puffer before it pops", public and private rooms, rated matchmaking |
+| Meta | Streak-unlocked pixel buddies, achievements, emoji share grid |
+| Business | Ads, a cookie/consent wall (300+ "partners"), paid ad removal, extras behind payment |
+
+## 2. Flaws found
+
+1. **The autocorrect exploit (the "James method").** Typos 1–2 letters off were silently corrected to the nearest answer, even rare ones. Players typed the same junk word into every prompt and let autocorrect find a Deep Cut. A streamer scored better than 99% of players *blindfolded*. The creator publicly said autocorrect was "getting way out of hand".
+2. **No way out of a bad topic.** If nobody in the room knows anything about a prompt, you all sit through 25 dead seconds.
+3. **An opaque AI referee.** Unlisted answers are judged by a black box. Players can't see why something was accepted or rejected, or what tier it got.
+4. **Rejections teach nothing.** A wrong answer just fails. Common misconceptions (a pterodactyl is not a dinosaur) are a chance to teach that gets wasted.
+5. **Ambiguous answers are silently decided** (e.g. "Adams" as a US president).
+6. **You never see what you missed.** No full answer list after a round, so you don't learn the deep cuts.
+7. **Turn-based party mode leaves people idle,** and eliminated players just watch.
+8. **Rarity is static.** In a party, two people giving the same "rare" answer both get full rare points.
+9. **Ads, a consent wall and paywalled extras** on a simple word game.
+10. **No custom content.** Friend groups can't add their own in-jokes or class topics.
+11. **Colour-only tier cues** (an accessibility gap).
+
+## 3. What Obscura does differently
+
+| # | Improvement | Fixes |
+|---|---|---|
+| 1 | **Topic skip vote.** During the read window (and until someone locks an answer), anyone can vote to skip. If the threshold is met, the topic is swapped. The threshold is configurable: *more than half* (default), two-thirds, everyone, or any one player. You can also set max skips per game or turn skipping off. | 2 |
+| 2 | **Exploit-resistant spelling help.** Typo tolerance scales with word length (0 under 6 letters, 1 from 6, 2 from 10 in *Standard*). The first letter must match. Every correction must be **confirmed** by you. Corrected Star-tier-or-higher answers pay **60%**. Words you already tried in an earlier round **can't be auto-corrected again**. A test across all 52 topics × 15 junk words gave **0** corrections to Star tier or above. Choose Strict / Standard / Lenient. | 1 |
+| 3 | **Limited tries.** 3 wrong guesses per round by default (1/3/5/unlimited), so you can't spray guesses. | 1 |
+| 4 | **Room appeals instead of an AI referee.** If your answer isn't on the list, you can appeal. After the round, the rest of the room votes, and a majority accepts it as a Star. It's transparent and social. | 3 |
+| 5 | **"Nope" explanations.** Common wrong answers get a one-line explanation ("A pterosaur, not a dinosaur", "Ends in -alogy!") | 4 |
+| 6 | **Ambiguity hints.** "Which Adams? John or John Quincy?" doesn't cost a try. | 5 |
+| 7 | **Full answer reveal.** After every round, see every accepted answer grouped by tier, with yours highlighted. | 6 |
+| 8 | **Lone-star bonus.** +20 if nobody else in the room gave your answer. Rarity is relative to *your* room, not just to the list. | 8 |
+| 9 | **Two party modes.** *Classic*: everyone answers at the same time, so nobody waits. *Fuse*: an original pass-the-fuse mode. The fuse shrinks 1 s per pass, there are no repeats, and you have lives. | 7 |
+| 10 | **Custom topics.** Paste a prompt plus answers (optionally tiered `1:`–`5:`, aliases with `/`) and play them in any room. | 10 |
+| 11 | **Challenge links.** Finish a solo game and share a link that replays the exact same prompts with the same rules, showing your score to beat. | — |
+| 12 | **Shape *and* colour per tier** (moon, ringed planet, star, nebula, quasar diamond), reduced-motion support, and keyboard-only play (Enter to submit, Enter again to accept a correction). | 11 |
+| 13 | **No ads, no consent wall, no accounts, no trackers.** Stats live in your browser and can be exported. | 9 |
+
+### Scoring
+
+| Tier | | Points |
+|---|---|---|
+| 🌙 Moon | obvious | 10 |
+| 🪐 Planet | solid | 25 |
+| ⭐ Star | rare | 50 |
+| 🌌 Nebula | deep cut | 75 |
+| 💠 Quasar | one in a billion | 100 |
+
+Plus a +20 lone-star bonus (party). Room-approved appeals score as Stars.
+
+## 4. Tech
+
+- `js/data.js`: 52 topics, ~4,800 answers with tiers, aliases, "nope" notes and ambiguity hints.
+- `js/engine.js`: normalisation (accents, articles, `C++`/`C#`, "Sea of …"), matching, typo distance (OSA), scoring, seeded RNG, custom-topic parser.
+- `js/game.js`: the host-authoritative state machine (classic + fuse, skip votes, appeals, lone-star). It can be unit-tested in Node.
+- `js/net.js`: party rooms with no game server. The host's browser runs the game. Guests and host exchange small JSON messages through free public MQTT-over-WebSocket brokers (HiveMQ, EMQX, Mosquitto, with automatic fallback). The room code is the topic. (WebRTC was tried first but failed on many NATs without a TURN server.)
+- `js/app.js` + `css/style.css`: the UI.
+
+Run locally:
+
+```bash
+python3 -m http.server 8765
+```
+
+### Known limitations
+- Rooms use public test brokers. Anyone who knows a room code could join, and the relay isn't guaranteed. For anything serious, point `BROKERS` in `js/net.js` at your own broker.
+- If the host closes their tab, the room ends. There's no host migration.
+- The daily is the same per calendar day in each player's local time zone.
