@@ -475,6 +475,7 @@
           done: !!(p.rs && p.rs.result), skip: this.skipVotes.has(p.id),
         })),
       };
+      v.myTiers = me && me.tiers ? me.tiers.slice(-60) : [];
       if (this.topic && this.phase !== 'lobby') v.topic = { q: this.topic.q, cat: this.topic.cat, custom: !!this.topic.custom };
       if (['intro', 'answer', 'fuse'].includes(this.phase)) {
         v.skip = { can: this.canSkip(), votes: [...this.skipVotes].length, need: this.needVotes(), mine: this.skipVotes.has(id), left: this.s.maxSkips - this.skipsUsed, enabled: this.s.skipVote, last: this.lastSkipped };

@@ -98,6 +98,8 @@
     boom() { beep(120, 0.6, 'sawtooth', 0.09, 40); },
   };
 
+  window.Dive.configure({ sound: () => prefs.sound, calm: () => prefs.motion });
+
   // ---------- starfield ----------
   (function sky() {
     const c = $('#sky'), x = c.getContext('2d');
@@ -375,7 +377,7 @@
     // HUD
     $('#roundLabel').textContent = v.mode === 'fuse' ? `Topic ${v.round}` : `Round ${Math.min(v.round, v.rounds)}/${v.rounds}`;
     $('#catLabel').textContent = v.topic ? v.topic.cat : '';
-    $('#scoreLabel').textContent = meP ? meP.score : 0;
+    setScore(meP ? meP.score : 0);
     $('#promptText').textContent = v.topic ? v.topic.q : '…';
     document.body.dataset.phase = v.phase;
 
@@ -405,6 +407,8 @@
 
     // feedback
     renderFeedback(v, prev);
+    renderTrail(v);
+    maybeDive(v);
 
     // body
     const body = $('#phaseBody');
@@ -425,11 +429,88 @@
     if (prev && prev.skip && v.skip && v.skip.left < prev.skip.left && v.skip.last) { sfx.skip(); toast(v.solo ? 'Topic skipped' : `Skipped “${v.skip.last.q}” (${v.skip.last.votes}/${v.skip.last.of} voted)`, 3000); }
     if (prev && v.fuse && prev.fuse && v.fuse.count > prev.fuse.count) {
       const c = v.fuse.chain[v.fuse.chain.length - 1];
-      if (c) { sfx.tier(c.tier); if (c.pid === v.me) input.value = ''; }
+      if (c) {
+        if (c.pid === v.me) { input.value = ''; window.Dive.pop({ tier: c.tier, pts: c.pts }); }
+        else sfx.tier(c.tier);
+      }
     }
 
     // sideboard
     renderSide(v);
+  }
+
+  // ---------- the plunge (answer reveal), score count-up, round trail ----------
+  function setScore(target) {
+    S.scoreTarget = target;
+    if (window.Dive.active()) return;
+    const el = $('#scoreLabel');
+    const from = S.shownScore == null ? target : S.shownScore;
+    S.shownScore = target;
+    if (from === target || target < from || prefs.motion) { cancelAnimationFrame(S.scoreRaf); el.textContent = target; return; }
+    const t0 = performance.now();
+    cancelAnimationFrame(S.scoreRaf);
+    const f = () => {
+      const u = Math.min(1, (performance.now() - t0) / 700);
+      el.textContent = Math.round(from + (target - from) * (1 - Math.pow(1 - u, 3)));
+      if (u < 1) S.scoreRaf = requestAnimationFrame(f);
+    };
+    f();
+    el.classList.remove('bump'); void el.offsetWidth; el.classList.add('bump');
+  }
+
+  function renderTrail(v) {
+    const el = $('#trail');
+    if (v.mode !== 'classic' || !['intro', 'answer', 'reveal'].includes(v.phase) || v.rounds > 20) { el.hidden = true; el.innerHTML = ''; return; }
+    el.hidden = false;
+    // while the plunge is playing, don't spoil the result in the trail
+    let tiers = (v.myTiers || []).slice();
+    if (window.Dive.active() && v.phase === 'reveal') tiers = tiers.slice(0, -1);
+    const fresh = tiers.length > (S.trailCount || 0) && S.trailKey === v.seed;
+    S.trailKey = v.seed; S.trailCount = tiers.length;
+    let html = '';
+    for (let i = 0; i < v.rounds; i++) {
+      if (i < tiers.length) {
+        const t = tiers[i];
+        html += t ? `<i class="t${t} ${fresh && i === tiers.length - 1 ? 'new' : ''}" title="Round ${i + 1}: ${TIERS[t].name}"><span class="shape"></span></i>` : `<i class="miss" title="Round ${i + 1}: no answer"></i>`;
+      } else html += `<i class="empty ${i === tiers.length && v.phase !== 'reveal' ? 'now' : ''}"></i>`;
+    }
+    if (el.innerHTML !== html) el.innerHTML = html;
+  }
+
+  function maybeDive(v) {
+    if (v.mode !== 'classic' || !['answer', 'reveal'].includes(v.phase)) return;
+    const meP = v.players.find(p => p.id === v.me);
+    if (!meP || meP.spectator) return;
+    const key = v.seed + '|' + S.roundKey;
+    const row = v.phase === 'reveal' && v.reveal ? v.reveal.rows.find(x => x.pid === v.me) : null;
+    // lone-star bonus only becomes known at the reveal
+    if (row && row.bonus && S.bonusShown !== key) {
+      S.bonusShown = key;
+      const show = () => window.Dive.pop({ tier: 3, label: '✦ Lone star', pts: row.bonus });
+      if (window.Dive.active()) S.afterDive = show; else setTimeout(show, 250);
+    }
+    if (S.dived === key) return;
+    const r = v.rs && v.rs.result;
+    if (!r && !row) return;
+    S.dived = key;
+    if ((r && r.appeal) || (row && row.appeal)) return;
+    const miss = r ? !!r.miss : !row.answer;
+    const tier = miss ? 0 : (r ? r.tier : row.tier);
+    const before = v.phase === 'reveal' ? (v.myTiers || []).slice(0, -1) : (v.myTiers || []);
+    let streak = 0;
+    if (tier >= 3) { streak = 1; for (let i = before.length - 1; i >= 0 && before[i] >= 3; i--) streak++; }
+    const st = store.get('stats', null);
+    const firstEver = tier >= 4 && !(st && st.tiers && st.tiers[tier]) && !before.includes(tier);
+    const text = r ? r.text : row && row.text;
+    window.Dive.play({
+      tier, miss, name: r ? r.name : row.answer, text, pts: r ? r.pts : row.pts,
+      fixed: !!(r ? r.fixed : row.fuzzy), taxed: !!(r ? r.fuzzy && r.tier >= 3 : row.fuzzy && row.tier >= 3),
+      timeUp: miss && !text, streak, firstEver,
+    }).then(() => {
+      setScore(S.scoreTarget);
+      if (S.view) renderTrail(S.view);
+      if (S.afterDive) { const f = S.afterDive; S.afterDive = null; setTimeout(f, 150); }
+    });
   }
 
   function renderSkip(v) {
@@ -460,15 +541,16 @@
         if (r.miss) html = `<div class="fb locked miss">${tierBadge(0)} <span>No valid answer this round.</span></div>`;
         else if (r.appeal) html = `<div class="fb locked"><span class="badge appeal">⚖ Appeal</span> <span>“${esc(r.text)}” goes to a room vote after the round.</span></div>`;
         else html = `<div class="fb locked">${tierBadge(r.tier)} <b>${esc(r.name)}</b> <span class="pts">+${r.pts}</span>${r.fuzzy && r.tier >= 3 ? ' <span class="tag" title="Big spelling corrections and partial names of Star+ answers pay 60%">spelling tax</span>' : ''}${r.fixed && r.text ? ` <span class="muted small">(you typed “${esc(r.text)}”)</span>` : ''}<span class="muted small wait">Waiting for others…</span></div>`;
-        if ((!prevRs || !prevRs.result) && !r.miss && !r.appeal) sfx.tier(r.tier);
-        if ((!prevRs || !prevRs.result) && r.miss) sfx.miss();
       } else if (rs.feedback) {
         const f = rs.feedback;
         const left = v.mode === 'classic' && rs.max > 0 ? `<span class="muted small">${Math.max(0, rs.max - rs.attempts)} ${rs.max - rs.attempts === 1 ? 'try' : 'tries'} left</span>` : '';
         const icon = { nope: '✗', unknown: '?', amb: '⋯', close: '≈', recycled: '♻', used: '↺', empty: '…' }[f.kind] || '✗';
         html = `<div class="fb bad ${f.kind}"><span class="ico">${icon}</span><span>${f.text ? `<b>${esc(f.text)}</b>: ` : ''}${esc(f.msg)}</span>${left}
           ${rs.canAppeal ? `<button class="btn small ghost" data-act="appeal" type="button" title="The room votes after the round. If most agree, it counts as a Star.">⚖ Appeal “${esc(rs.lastRejected)}”</button>` : ''}</div>`;
-        if (prevRs && JSON.stringify(prevRs.feedback) !== JSON.stringify(f)) { sfx.miss(); input.select(); }
+        if (prevRs && JSON.stringify(prevRs.feedback) !== JSON.stringify(f)) {
+          sfx.miss(); input.select();
+          const form = $('#answerForm'); form.classList.remove('shake'); void form.offsetWidth; form.classList.add('shake');
+        }
       }
     }
     if (fb.innerHTML !== html) fb.innerHTML = html;

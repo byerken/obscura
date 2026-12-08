@@ -52,6 +52,7 @@ This is an original game in the same genre as *Krillion*, the viral rarity-trivi
 | 11 | **Challenge links.** Finish a solo game and share a link that replays the exact same prompts with the same rules, showing your score to beat. | — |
 | 12 | **Shape *and* colour per tier** (moon, ringed planet, star, nebula, quasar diamond), reduced-motion support, and keyboard-only play (Enter to submit, Enter again to accept a correction). | 11 |
 | 13 | **No ads, no consent wall, no accounts, no trackers.** Stats live in your browser and can be exported. | 9 |
+| 14 | **The plunge.** Every answer launches into deep space with a warp starfield, a depth gauge and a distance counter (384,400 km → 12.9 billion light-years). Each rarity zone it passes gets a ping and a beat of suspense. Then it lands with a burst, sound and haptics that scale with rarity, plus a points count-up, deep-streak and first-ever badges, and a round trail in the HUD. Tap or Enter to skip. Calmer with *Reduce motion*. | — |
 
 ### Scoring
 
@@ -71,6 +72,7 @@ Plus a +20 lone-star bonus (party). Room-approved appeals score as Stars.
 - `js/engine.js`: normalisation (accents, articles, `C++`/`C#`, "Sea of …"), matching, typo distance (OSA), scoring, seeded RNG, custom-topic parser.
 - `js/game.js`: the host-authoritative state machine (classic + fuse, skip votes, appeals, lone-star). It can be unit-tested in Node.
 - `js/net.js`: party rooms with no game server. The host's browser runs the game. Guests and host exchange small JSON messages through free public MQTT-over-WebSocket brokers (HiveMQ, EMQX, Mosquitto, with automatic fallback). The room code is the topic. (WebRTC was tried first but failed on many NATs without a TURN server.)
+- `js/dive.js`: the answer-reveal animation (canvas warp, gauge, Web Audio sounds, haptics).
 - `js/app.js` + `css/style.css`: the UI.
 
 Run locally:
