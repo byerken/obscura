@@ -44,8 +44,8 @@
   // ---------- helpers ----------
   function show(id) {
     ['home', 'lobby', 'game', 'final'].forEach(s => { $('#' + s).hidden = s !== id; });
+    if (document.body.dataset.screen !== id) window.scrollTo(0, 0);   // only on a real screen change, not on every re-render
     document.body.dataset.screen = id;
-    window.scrollTo(0, 0);
   }
   let toastT;
   function toast(msg, ms) {
@@ -101,16 +101,103 @@
     if (av.startsWith('e:')) return `<span class="avatar emo ${cls || ''}" role="img" aria-label="${label}" style="--h:${hue}">${esc(av.slice(2))}</span>`;
     return `<span class="avatar ${cls || ''}" style="--h:${hue}">${esc((p.name || '?')[0])}</span>`;
   }
-  async function photoFromFile(file) {
+  // ---------- photo framing: drag to pan, slider / wheel / pinch to zoom, square output ----------
+  const crop = { img: null, url: '', z: 1, ox: 0, oy: 0, V: 256, ptrs: new Map(), pinch: null };
+  const cropBase = () => crop.V / Math.min(crop.img.naturalWidth, crop.img.naturalHeight);
+  function cropClamp() {
+    const k = cropBase() * crop.z, dw = crop.img.naturalWidth * k, dh = crop.img.naturalHeight * k;
+    crop.ox = Math.min(0, Math.max(crop.V - dw, crop.ox));
+    crop.oy = Math.min(0, Math.max(crop.V - dh, crop.oy));
+  }
+  function cropRect() { const k = cropBase() * crop.z; return [-crop.ox / k, -crop.oy / k, crop.V / k]; }
+  function cropDraw() {
+    if (!crop.img) return;
+    cropClamp();
+    const cv = $('#cropCv'), c = cv.getContext('2d'), s = cv.width / crop.V, k = cropBase() * crop.z;
+    c.imageSmoothingQuality = 'high';
+    c.fillStyle = '#060814'; c.fillRect(0, 0, cv.width, cv.height);
+    c.drawImage(crop.img, crop.ox * s, crop.oy * s, crop.img.naturalWidth * k * s, crop.img.naturalHeight * k * s);
+    const [sx, sy, sw] = cropRect();
+    for (const id of ['#cropP1', '#cropP2', '#cropP3']) { const p = $(id).getContext('2d'); p.imageSmoothingQuality = 'high'; p.drawImage(crop.img, sx, sy, sw, sw, 0, 0, 112, 112); }
+    const zr = $('#cropZoom'); zr.value = Math.round(crop.z * 100); zr.style.setProperty('--p', ((crop.z * 100 - zr.min) / (zr.max - zr.min) * 100).toFixed(1) + '%');
+  }
+  function cropZoomTo(z, cx, cy) {
+    if (cx == null) { cx = crop.V / 2; cy = crop.V / 2; }
+    z = Math.min(5, Math.max(1, z));
+    const k0 = cropBase() * crop.z, k1 = cropBase() * z;
+    crop.ox = cx - (cx - crop.ox) / k0 * k1; crop.oy = cy - (cy - crop.oy) / k0 * k1;
+    crop.z = z; cropDraw();
+  }
+  function cropReset() {
+    crop.z = 1;
+    const k = cropBase();
+    crop.ox = (crop.V - crop.img.naturalWidth * k) / 2;
+    crop.oy = (crop.V - crop.img.naturalHeight * k) / 2;
+    // tall photos (usually portraits): start nearer the top so the face is in frame
+    if (crop.img.naturalHeight > crop.img.naturalWidth * 1.15) crop.oy = (crop.V - crop.img.naturalHeight * k) * 0.22;
+    cropDraw();
+  }
+  async function openCropper(file) {
     const url = URL.createObjectURL(file);
-    try {
-      const img = await new Promise((res, rej) => { const i = new Image(); i.onload = () => res(i); i.onerror = rej; i.src = url; });
-      const sz = Math.min(img.naturalWidth, img.naturalHeight);
-      if (!sz) throw new Error('empty');
-      const c = document.createElement('canvas'); c.width = c.height = 112;
-      c.getContext('2d').drawImage(img, (img.naturalWidth - sz) / 2, (img.naturalHeight - sz) / 2, sz, sz, 0, 0, 112, 112);
-      return c.toDataURL('image/jpeg', 0.72);
-    } finally { URL.revokeObjectURL(url); }
+    const img = await new Promise((res, rej) => { const i = new Image(); i.onload = () => res(i); i.onerror = rej; i.src = url; }).catch(e => { URL.revokeObjectURL(url); throw e; });
+    if (!img.naturalWidth || !img.naturalHeight) { URL.revokeObjectURL(url); throw new Error('empty'); }
+    if (crop.url) URL.revokeObjectURL(crop.url);
+    Object.assign(crop, { img, url });
+    if ($('#avatarDlg').open) $('#avatarDlg').close();
+    $('#cropDlg').showModal();
+    cropReset();
+    $('#cropCv').focus({ preventScroll: true });
+  }
+  function closeCropper() {
+    if ($('#cropDlg').open) $('#cropDlg').close();
+    if (crop.url) URL.revokeObjectURL(crop.url);
+    crop.img = null; crop.url = ''; crop.ptrs.clear(); crop.pinch = null;
+  }
+  function cropOutput() {
+    const [sx, sy, sw] = cropRect();
+    const c = document.createElement('canvas'); c.width = c.height = 112;
+    const x = c.getContext('2d'); x.imageSmoothingQuality = 'high';
+    x.drawImage(crop.img, sx, sy, sw, sw, 0, 0, 112, 112);
+    return c.toDataURL('image/jpeg', 0.72);
+  }
+  {
+    const cv = $('#cropCv');
+    const local = e => { const r = cv.getBoundingClientRect(); return [(e.clientX - r.left) / r.width * crop.V, (e.clientY - r.top) / r.height * crop.V]; };
+    cv.addEventListener('pointerdown', e => { if (!crop.img) return; cv.setPointerCapture(e.pointerId); crop.ptrs.set(e.pointerId, local(e)); crop.pinch = null; cv.classList.add('grab'); });
+    cv.addEventListener('pointermove', e => {
+      if (!crop.img || !crop.ptrs.has(e.pointerId)) return;
+      const prev = crop.ptrs.get(e.pointerId), cur = local(e);
+      crop.ptrs.set(e.pointerId, cur);
+      if (crop.ptrs.size === 1) { crop.ox += cur[0] - prev[0]; crop.oy += cur[1] - prev[1]; cropDraw(); return; }
+      const [a, b] = [...crop.ptrs.values()];
+      const d = Math.hypot(a[0] - b[0], a[1] - b[1]), mid = [(a[0] + b[0]) / 2, (a[1] + b[1]) / 2];
+      if (crop.pinch) { crop.ox += mid[0] - crop.pinch.mid[0]; crop.oy += mid[1] - crop.pinch.mid[1]; cropZoomTo(crop.z * d / crop.pinch.d, mid[0], mid[1]); }
+      crop.pinch = { d: d || 1, mid };
+    });
+    const up = e => { crop.ptrs.delete(e.pointerId); crop.pinch = null; if (!crop.ptrs.size) cv.classList.remove('grab'); };
+    cv.addEventListener('pointerup', up); cv.addEventListener('pointercancel', up);
+    cv.addEventListener('wheel', e => { if (!crop.img) return; e.preventDefault(); const [x, y] = local(e); cropZoomTo(crop.z * Math.exp(-e.deltaY * 0.0015), x, y); }, { passive: false });
+    cv.addEventListener('keydown', e => {
+      if (!crop.img) return;
+      const mv = { ArrowLeft: [8, 0], ArrowRight: [-8, 0], ArrowUp: [0, 8], ArrowDown: [0, -8] }[e.key];
+      if (mv) { e.preventDefault(); crop.ox += mv[0]; crop.oy += mv[1]; cropDraw(); }
+      else if (e.key === '+' || e.key === '=') { e.preventDefault(); cropZoomTo(crop.z * 1.1); }
+      else if (e.key === '-' || e.key === '_') { e.preventDefault(); cropZoomTo(crop.z / 1.1); }
+      else if (e.key === 'Enter') { e.preventDefault(); $('#cropOk').click(); }
+    });
+    $('#cropZoom').addEventListener('input', e => { if (crop.img) cropZoomTo(+e.target.value / 100); });
+    $('#cropIn').addEventListener('click', () => crop.img && cropZoomTo(crop.z * 1.15));
+    $('#cropOut').addEventListener('click', () => crop.img && cropZoomTo(crop.z / 1.15));
+    $('#cropReset').addEventListener('click', () => crop.img && cropReset());
+    $('#cropBack').addEventListener('click', () => { closeCropper(); openAvatarPicker(); });
+    $('#cropDlg').addEventListener('cancel', () => closeCropper());
+    $('#cropOk').addEventListener('click', () => {
+      if (!crop.img) return;
+      const d = cropOutput();
+      closeCropper();
+      setMyAvatar('p:' + E.hashStr(d).toString(36), d);
+      toast('Photo set as your character');
+    });
   }
   function setMyAvatar(av, photo) {
     if (photo) { store.set('photo', photo); photos.set(av.slice(2), photo); }
@@ -141,9 +228,7 @@
     const f = e.target.files && e.target.files[0]; e.target.value = '';
     if (!f) return;
     try {
-      const d = await photoFromFile(f);
-      setMyAvatar('p:' + E.hashStr(d).toString(36), d);
-      $('#avatarDlg').close(); toast('Photo set as your character');
+      await openCropper(f);
     } catch (err) { toast('Couldn\'t read that image. Try a JPEG or PNG.'); }
   });
 
@@ -331,23 +416,32 @@
     const party = !v.solo;
     return [
       { k: 'mode', label: 'Mode', type: 'seg', opts: [['classic', 'Classic'], ['fuse', 'Fuse']], help: { classic: 'Everyone answers each prompt. Rarer answers score more.', fuse: 'Take turns naming answers before the fuse burns out. No repeats. Lose all your lives and you\'re out.' } },
-      { k: 'rounds', label: 'Rounds', type: 'select', opts: [3, 5, 7, 10, 15].map(n => [n, n]), show: s => s.mode === 'classic' },
-      { k: 'timer', label: 'Answer time', type: 'select', opts: [15, 20, 25, 35, 45, 60].map(n => [n, n + 's']), show: s => s.mode === 'classic' },
-      { k: 'lives', label: 'Lives', type: 'select', opts: [1, 2, 3, 4, 5].map(n => [n, n]), show: s => s.mode === 'fuse' },
-      { k: 'fuseStart', label: 'Fuse length', type: 'select', opts: [10, 15, 20, 30].map(n => [n, n + 's']), show: s => s.mode === 'fuse' },
-      { k: 'fuseMin', label: 'Shortest fuse', type: 'select', opts: [4, 6, 8, 10].map(n => [n, n + 's']), show: s => s.mode === 'fuse' },
-      { k: 'intro', label: 'Read / veto window', type: 'select', opts: [3, 5, 8, 12].map(n => [n, n + 's']) },
+      { k: 'rounds', label: 'Rounds', type: 'range', min: 1, max: 20, show: s => s.mode === 'classic' },
+      { k: 'timer', label: 'Answer time', type: 'range', min: 8, max: 90, unit: 's', show: s => s.mode === 'classic' },
+      { k: 'lives', label: 'Lives', type: 'range', min: 1, max: 5, show: s => s.mode === 'fuse' },
+      { k: 'fuseStart', label: 'Fuse length', type: 'range', min: 5, max: 40, unit: 's', show: s => s.mode === 'fuse' },
+      { k: 'fuseMin', label: 'Shortest fuse', type: 'range', min: 3, max: s => s.fuseStart, unit: 's', show: s => s.mode === 'fuse' },
+      { k: 'intro', label: 'Read / veto window', type: 'range', min: 2, max: 15, unit: 's' },
       { k: 'skipVote', label: party ? 'Topic skip vote' : 'Allow skipping topics', type: 'toggle' },
       { k: 'skipRule', label: 'Skip needs', type: 'select', opts: [['majority', 'More than half'], ['twothirds', 'Two-thirds'], ['unanimous', 'Everyone'], ['any', 'Any one player']], show: s => s.skipVote && party },
-      { k: 'maxSkips', label: 'Max skips per game', type: 'select', opts: [1, 2, 3, 5, 10].map(n => [n, n]), show: s => s.skipVote },
+      { k: 'maxSkips', label: 'Max skips per game', type: 'range', min: 1, max: 10, show: s => s.skipVote },
       { k: 'spelling', label: 'Spelling help', type: 'seg', opts: [['strict', 'Strict'], ['standard', 'Standard'], ['lenient', 'Lenient']], help: { strict: 'Exact spelling only (accents, caps, punctuation and filler words still ignored).', standard: 'Typos, surnames, plurals and short forms are accepted automatically. Rare answers need closer spelling.', lenient: 'Even more forgiving with typos.' } },
-      { k: 'attempts', label: 'Tries per round', type: 'select', opts: [[1, '1'], [3, '3'], [5, '5'], [0, 'Unlimited']], show: s => s.mode === 'classic' },
+      { k: 'attempts', label: 'Tries per round', type: 'range', min: 1, max: 11, inf: true, show: s => s.mode === 'classic' },
       { k: 'uniqueBonus', label: 'Lone star bonus (+20 unique)', type: 'toggle', show: s => party && s.mode === 'classic' },
       { k: 'appeals', label: 'Room can vote to accept appeals', type: 'toggle', show: s => party && s.mode === 'classic' },
       { k: 'cats', label: 'Categories', type: 'cats' },
     ];
   }
+  // number settings are sliders with -1/+1 buttons; "inf" sliders treat their top notch as unlimited (stored as 0)
+  const rngLabel = (f, n) => f.inf && n >= f.max ? 'Unlimited' : n + (f.unit || '');
+  function rngPaint(el) {
+    const f = { unit: el.dataset.unit, inf: !!el.dataset.inf, max: +el.max };
+    el.style.setProperty('--p', ((el.value - el.min) / Math.max(1, el.max - el.min) * 100).toFixed(1) + '%');
+    const out = el.closest('.setting').querySelector('.rng-val'); if (out) out.textContent = rngLabel(f, +el.value);
+  }
+  let sliding = false, pendingSettings = null;
   function renderSettings(v, editable) {
+    if (sliding) { pendingSettings = [v, editable]; return; }   // don't rebuild a slider under the user's finger
     const s = v.s, form = $('#settingsForm');
     const schema = settingsSchema(v);
     const cats = CATS().concat(v.customCount ? ['Custom'] : []);
@@ -356,6 +450,15 @@
       if (f.type === 'seg') {
         return `<div class="setting"><span class="lbl">${f.label}</span><div class="seg">${f.opts.map(([val, l]) =>
           `<label><input type="radio" name="${f.k}" value="${val}" ${String(s[f.k]) === String(val) ? 'checked' : ''} ${dis}><span>${l}</span></label>`).join('')}</div>${f.help ? `<p class="help muted small">${esc(f.help[s[f.k]] || '')}</p>` : ''}</div>`;
+      }
+      if (f.type === 'range') {
+        const max = typeof f.max === 'function' ? f.max(s) : f.max;
+        const val = f.inf && !+s[f.k] ? max : Math.min(max, Math.max(f.min, +s[f.k]));
+        const p = ((val - f.min) / Math.max(1, max - f.min) * 100).toFixed(1);
+        return `<div class="setting range"><div class="rng-head"><span class="lbl">${f.label}</span><b class="rng-val">${rngLabel({ ...f, max }, val)}</b></div>
+          <div class="rng-row"><button type="button" class="rng-btn" data-step="-1" aria-label="${f.label}: one less" ${dis}>−</button>
+          <input type="range" name="${f.k}" min="${f.min}" max="${max}" step="1" value="${val}" style="--p:${p}%" aria-label="${f.label}" ${f.unit ? `data-unit="${f.unit}"` : ''} ${f.inf ? 'data-inf="1"' : ''} ${dis}>
+          <button type="button" class="rng-btn" data-step="1" aria-label="${f.label}: one more" ${dis}>+</button></div></div>`;
       }
       if (f.type === 'select') {
         return `<label class="setting inline"><span class="lbl">${f.label}</span><select name="${f.k}" ${dis}>${f.opts.map(([val, l]) => `<option value="${val}" ${String(s[f.k]) === String(val) ? 'selected' : ''}>${l}</option>`).join('')}</select></label>`;
@@ -376,11 +479,39 @@
       if (!el.name || el.name === 'cats') continue;
       if (el.type === 'radio') { if (el.checked) s[el.name] = el.value; }
       else if (el.type === 'checkbox') s[el.name] = el.checked;
+      else if (el.type === 'range') s[el.name] = el.dataset.inf && +el.value >= +el.max ? 0 : +el.value;
       else s[el.name] = isNaN(+el.value) ? el.value : +el.value;
     }
     s.cats = [...f.querySelectorAll('input[name=cats]:checked')].map(i => i.value);
     if (!s.cats.length) { toast('Pick at least one category'); s.cats = S.view.s.cats; }
     return s;
+  }
+  {
+    const form = $('#settingsForm');
+    const commit = el => el.dispatchEvent(new Event('change', { bubbles: true }));
+    const endSlide = () => { if (!sliding) return; sliding = false; if (pendingSettings) { const a = pendingSettings; pendingSettings = null; setTimeout(() => renderSettings(...a), 0); } };
+    form.addEventListener('input', e => { if (e.target.type === 'range') { rngPaint(e.target); Chip.sfx.tick(); } });
+    form.addEventListener('pointerdown', e => { if (e.target.type === 'range') sliding = true; });
+    addEventListener('pointerup', endSlide); addEventListener('pointercancel', endSlide);
+    // -/+ buttons: tap for one step, hold to keep stepping
+    let rep = null;
+    const stopRep = () => { if (!rep) return; clearTimeout(rep.t); const el = rep.el; rep = null; sliding = false; commit(el); endSlide(); };
+    form.addEventListener('pointerdown', e => {
+      const b = e.target.closest('.rng-btn'); if (!b || b.disabled) return;
+      e.preventDefault();
+      const el = b.parentElement.querySelector('input[type=range]'), d = +b.dataset.step;
+      const step = () => { const n = Math.min(+el.max, Math.max(+el.min, +el.value + d)); if (n !== +el.value) { el.value = n; rngPaint(el); Chip.sfx.tick(); } };
+      sliding = true; step();
+      rep = { el, t: 0 };
+      const again = ms => { rep.t = setTimeout(() => { if (!rep) return; step(); again(70); }, ms); };
+      again(420);
+    });
+    addEventListener('pointerup', stopRep); addEventListener('pointercancel', stopRep);
+    form.addEventListener('keydown', e => {   // keyboard users: Enter/Space on a -/+ button
+      const b = e.target.closest('.rng-btn'); if (!b || (e.key !== 'Enter' && e.key !== ' ')) return;
+      e.preventDefault(); const el = b.parentElement.querySelector('input[type=range]');
+      el.value = Math.min(+el.max, Math.max(+el.min, +el.value + +b.dataset.step)); rngPaint(el); commit(el);
+    });
   }
   $('#settingsForm').addEventListener('change', () => {
     if (S.role === 'guest' || !S.view) return;

@@ -244,7 +244,21 @@
     <input type="file" id="avFile" accept="image/*" hidden>
     <span id="avPhotoPrev"></span>
   </div>
-  <p class="muted small">Photos are cropped to a small square thumbnail and sent only to the players in your room, through the same public relay the game uses. They aren't stored on any server.</p>
+  <p class="muted small">After you pick a photo you can frame it. It becomes a small square thumbnail that is sent only to the players in your room, through the same public relay the game uses. It isn't stored on any server.</p>
+</dialog>
+
+<dialog id="cropDlg" class="modal crop-modal" aria-labelledby="cropTitle">
+  <h2 id="cropTitle">Frame your photo</h2>
+  <p class="muted small">Drag to move it. Zoom with the slider, your scroll wheel or a pinch.</p>
+  <div class="crop-main">
+    <div class="crop-wrap"><canvas id="cropCv" width="512" height="512" tabindex="0" aria-label="Photo framing area. Arrow keys move, plus and minus zoom."></canvas><div class="crop-guide" aria-hidden="true"></div></div>
+    <div class="crop-side">
+      <span class="lbl">Preview</span>
+      <div class="crop-prevs"><canvas id="cropP1" width="112" height="112"></canvas><canvas id="cropP2" width="112" height="112"></canvas><canvas id="cropP3" width="112" height="112"></canvas></div>
+    </div>
+  </div>
+  <div class="crop-zoom setting range"><div class="rng-row"><button type="button" class="rng-btn" id="cropOut" aria-label="Zoom out">−</button><input type="range" id="cropZoom" min="100" max="500" step="1" value="100" aria-label="Zoom"><button type="button" class="rng-btn" id="cropIn" aria-label="Zoom in">+</button></div></div>
+  <div class="crop-actions"><button class="btn ghost" id="cropBack" type="button">Back</button><button class="btn" id="cropReset" type="button">Reset</button><button class="btn primary" id="cropOk" type="button">Use photo</button></div>
 </dialog>
 
 <div id="toast" class="toast" role="status" aria-live="polite"></div>
