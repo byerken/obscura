@@ -1,4 +1,4 @@
-# Obscura
+# Bernargoat
 
 **Name what nobody else sees.** A free, open-source, reverse-popularity trivia game for the browser. Every prompt has dozens of correct answers. Obvious ones are worth little, and the more obscure your correct answer, the more it scores.
 
@@ -35,7 +35,7 @@ This is an original game in the same genre as *Krillion*, the viral rarity-trivi
 10. **No custom content.** Friend groups can't add their own in-jokes or class topics.
 11. **Colour-only tier cues** (an accessibility gap).
 
-## 3. What Obscura does differently
+## 3. What Bernargoat does differently
 
 | # | Improvement | Fixes |
 |---|---|---|

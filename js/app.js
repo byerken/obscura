@@ -1030,8 +1030,8 @@
   // ---------- FINAL ----------
   function shareText(v, mine) {
     const emojis = mine.tiers.map(t => t ? TIERS[t].emoji : '⬛').join('');
-    if (v.daily) return `Obscura Daily #${dailyNo(v.daily)} · ${mine.score} pts\n${emojis}\n${BASE}`;
-    return `Obscura · ${mine.score} pts${v.mode === 'fuse' ? ' (fuse)' : ''}\n${emojis}`;
+    if (v.daily) return `Bernargoat Daily #${dailyNo(v.daily)} · ${mine.score} pts\n${emojis}\n${BASE}`;
+    return `Bernargoat · ${mine.score} pts${v.mode === 'fuse' ? ' (fuse)' : ''}\n${emojis}`;
   }
   function challengeLink(v, score) {
     const payload = { seed: v.seed, s: v.s, score, by: store.get('name', '') || 'A friend' };
@@ -1068,7 +1068,7 @@
         </div>
       </div>`;
     $('#shareBtn').onclick = () => copy(shareText(v, mine));
-    const cb = $('#challengeBtn'); if (cb) cb.onclick = () => copy(`Can you beat my ${mine.score} on Obscura? Same prompts, same rules:\n${challengeLink(v, mine.score)}`);
+    const cb = $('#challengeBtn'); if (cb) cb.onclick = () => copy(`Can you beat my ${mine.score} on Bernargoat? Same prompts, same rules:\n${challengeLink(v, mine.score)}`);
     const ab = $('#againBtn'); if (ab) ab.onclick = () => { if (v.solo) { S.challenge = null; dispatch({ type: 'lobby' }); } else dispatch({ type: 'lobby' }); };
     $('#homeBtn').onclick = () => { teardown(); show('home'); renderHome(); };
   }
@@ -1228,7 +1228,7 @@
   });
 
   // ---------- title screen bits ----------
-  $('#logo').innerHTML = [...'OBSCURA'].map((c, i) => `<span style="animation-delay:${-i * 0.18}s">${c}</span>`).join('');
+  $('#logo').innerHTML = [...'BERNARGOAT'].map((c, i) => `<span style="animation-delay:${-i * 0.18}s">${c}</span>`).join('');
   const SPLASH = ['203 topics!', 'Obvious is boring!', 'Dig deeper!', 'Now with power-ups!', 'Try Praseodymium!', 'No ads. No accounts.', 'Rarer = richer!', 'Collect the codex!', 'Bring 11 friends!', 'Quasars are real!', 'Skip the boring ones!', 'Mind the blob!'];
   let splashI = Math.floor(Math.random() * SPLASH.length);
   function setSplash() { $('#splash').textContent = SPLASH[splashI % SPLASH.length]; }
