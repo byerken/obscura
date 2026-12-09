@@ -54,6 +54,7 @@ This is an original game in the same genre as *Krillion*, the viral rarity-trivi
 | 13 | **No ads, no consent wall, no accounts, no trackers.** Stats live in your browser and can be exported. | 9 |
 | 14 | **The plunge.** Every answer launches into deep space with a warp starfield, a depth gauge and a distance counter (384,400 km → 12.9 billion light-years). Each rarity zone it passes gets a ping and a beat of suspense. Then it lands with a burst, sound and haptics that scale with rarity, plus a points count-up, deep-streak and first-ever badges, and a round trail in the HUD. Tap or Enter to skip. Calmer with *Reduce motion*. | — |
 | 15 | **Characters and Blorb.** Each player picks an emoji character or uploads their own photo (cropped to a small square and shared only with the room). In party games, players sit in a ring around Blorb, a goo creature who swells and turns red as the clock runs down. When time runs out, Blorb fires a goo blob at whoever timed out. In Fuse, that's the player holding the fuse; in classic, it's everyone who didn't answer. | — |
+| 16 | **Twisty prompts.** 108 more topics written the way the best obscurity prompts are: a constraint or angle rather than a plain category ("something that has teeth but isn't an animal", "a capital that isn't its country's largest city", "a country with a star on its flag"), plus three new categories: Everyday, Screen and Music. New categories switch on automatically for returning players. | — |
 
 ### Scoring
 
@@ -69,7 +70,7 @@ Plus a +20 lone-star bonus (party). Room-approved appeals score as Stars.
 
 ## 4. Tech
 
-- `js/data.js` + `js/data2.js`: 95 topics, ~13,700 answers with tiers, aliases, "nope" notes and ambiguity hints.
+- `js/data.js` … `js/data7.js`: 203 topics in 10 categories, ~30,500 answers with tiers, aliases, "nope" notes and ambiguity hints. `data3.js` builds letter-rule topics ("a country with a Z", "an animal with a double letter") from the base lists, keeping their rarity tiers and explaining near-misses ("France doesn't end in A").
 - `js/engine.js`: normalisation (accents, articles, `C++`/`C#`, "Sea of …"), matching, typo distance (OSA), scoring, seeded RNG, custom-topic parser.
 - `js/game.js`: the host-authoritative state machine (classic + fuse, skip votes, appeals, lone-star). It can be unit-tested in Node.
 - `js/net.js`: party rooms with no game server. The host's browser runs the game. Guests and host exchange small JSON messages through free public MQTT-over-WebSocket brokers (HiveMQ, EMQX, Mosquitto, with automatic fallback). The room code is the topic. (WebRTC was tried first but failed on many NATs without a TURN server.)

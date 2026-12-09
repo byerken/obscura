@@ -57,6 +57,10 @@
     o.skipVote = !!o.skipVote; o.uniqueBonus = !!o.uniqueBonus; o.appeals = !!o.appeals;
     const cats = CATS().concat(['Custom']);
     o.cats = Array.isArray(o.cats) ? o.cats.filter(c => cats.includes(c)) : d.cats;
+    // categories added since these settings were saved start switched on
+    const known = Array.isArray(o.knownCats) ? o.knownCats : ['Geography', 'Science', 'Nature', 'Food & Drink', 'Culture', 'Sports & Games', 'Words'];
+    for (const c of CATS()) if (!known.includes(c) && !o.cats.includes(c)) o.cats.push(c);
+    o.knownCats = CATS();
     if (!o.cats.length) o.cats = d.cats;
     return o;
   }
