@@ -800,3 +800,13 @@ body.calm .seat.turn .avatar, body.calm .seat.hit .seat-av, body.calm .splat, bo
 
 /* hidden inputs behind chips and segments must not widen the page on phones */
 .chip input, .seg input { width: 1px; height: 1px; margin: 0; }
+
+/* ---------- party rematch + fuse "same topic" ---------- */
+.rematch { display: grid; justify-items: center; gap: 8px; margin: 18px auto 6px; padding: 16px 18px; max-width: 460px; text-align: center;
+  background: var(--panel-2); box-shadow: var(--frame), var(--bevel); }
+.rematch p { margin: 0; }
+.rematch .row { display: flex; gap: 6px; flex-wrap: wrap; justify-content: center; }
+.btn.ok { --b: var(--panel-3); --fg: var(--green); box-shadow: var(--frame), inset 0 0 0 3px var(--green); }
+.boom .keep { color: var(--gold); font-weight: normal; }
+.used-names { justify-content: center; margin-top: 10px; }
+.used-names .chip span { cursor: default; }

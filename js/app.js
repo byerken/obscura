@@ -588,7 +588,7 @@
     const myTurn = v.fuse && v.fuse.turn === v.me;
     const turnP = v.fuse && v.players.find(p => p.id === v.fuse.turn);
     $('#phaseLabel').textContent = {
-      intro: v.skip && v.skip.enabled && v.skip.left > 0 ? 'Read the prompt · skip it now if you want' : 'Read the prompt',
+      intro: v.fuse && (v.fuse.count || v.fuse.booms) ? `Same topic continues · ${v.fuse.count ? v.fuse.count + ' named so far' : 'nothing named yet'}` : v.skip && v.skip.enabled && v.skip.left > 0 ? 'Read the prompt · skip it now if you want' : 'Read the prompt',
       answer: 'Answer now',
       reveal: 'Results',
       fuse: myTurn ? 'Your turn. You\'re holding the fuse!' : `${turnP ? turnP.name : '…'} is holding the fuse`,
@@ -870,8 +870,9 @@
     return `<div class="boom card">
       <div class="boom-burst" aria-hidden="true"></div>
       <h3>${mine ? 'Your fuse burned out!' : esc(b.player) + '\'s fuse burned out!'}</h3>
-      <p class="muted">${b.out ? (mine ? 'You\'re out of lives.' : 'They\'re out of the game.') : `${b.lives} ${b.lives === 1 ? 'life' : 'lives'} left.`} Next topic coming up…</p>
-      ${answerListHTML(b.list, [], b.usedNames)}
+      <p class="muted">${b.out ? (mine ? 'You\'re out of lives.' : 'They\'re out of the game.') : `${b.lives} ${b.lives === 1 ? 'life' : 'lives'} left.`}
+        ${b.keep ? `<b class="keep">Same topic continues.</b> ${b.count ? b.count + ' named so far, no repeats.' : 'Nobody has named one yet.'}` : 'New topic coming up…'}</p>
+      ${b.keep ? (b.usedNames.length ? `<div class="chips used-names">${b.usedNames.map(n => `<span class="chip"><span>${esc(n)}</span></span>`).join('')}</div>` : '') : answerListHTML(b.list, [], b.usedNames)}
     </div>`;
   }
   $('#phaseBody').addEventListener('click', e => {
@@ -1169,8 +1170,29 @@
     const enc = btoa(unescape(encodeURIComponent(JSON.stringify(payload)))).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
     return BASE + '?ch=' + enc;
   }
+  // party rematch: everyone taps Play again; it starts by itself once all connected players are in
+  function rematchHTML(v) {
+    const isHost = v.me === v.hostId;
+    const here = v.players.filter(p => p.connected);
+    const inP = here.filter(p => p.again), me = here.find(p => p.id === v.me);
+    const mineIn = !!(me && me.again);
+    const who = inP.length ? inP.map(p => esc(p.name)).join(', ') : 'nobody yet';
+    return `<div class="rematch">
+      <button class="btn ${mineIn ? 'ok' : 'primary'} big" id="rematchBtn" aria-pressed="${mineIn}">${mineIn ? '✓ You\'re in' : '↻ Play again'}</button>
+      <p class="small"><b>${inP.length} / ${here.length}</b> ready: ${who}.</p>
+      <p class="muted small">${mineIn ? 'Starts as soon as everyone is in. Tap again to back out.' : 'Same room, same settings. Starts when everyone taps it.'}</p>
+      ${isHost ? `<div class="row"><button class="btn small" id="rematchNow" ${inP.length ? '' : 'disabled'}>Start now</button><button class="btn small ghost" id="againBtn">Back to lobby</button></div>` : ''}
+    </div>`;
+  }
+  function bindRematch() {
+    const rb = $('#rematchBtn'); if (rb) rb.onclick = () => dispatch({ type: 'again' });
+    const rn = $('#rematchNow'); if (rn) rn.onclick = () => dispatch({ type: 'start' });
+    const ab = $('#againBtn'); if (ab) ab.onclick = () => dispatch({ type: 'lobby' });
+  }
   function renderFinal(v, prev) {
     const isHost = v.me === v.hostId;
+    // already on this results screen: only refresh the rematch box so the loot panel and scroll stay put
+    if (prev && prev.phase === 'final' && !v.solo && $('#rematchBox')) { $('#rematchBox').innerHTML = rematchHTML(v); bindRematch(); return; }
     const mine = v.final.find(f => f.pid === v.me) || v.final[0] || { score: 0, tiers: [], answers: [] };
     const fresh = !!(prev && prev.phase !== 'final');
     if (fresh) { recordGame(v, mine); gameOverLoot(v, mine); }
@@ -1186,21 +1208,22 @@
         <h2 class="final-score"><span>${mine.score}</span> <small>pts</small></h2>
         <p class="rank-title">${rank}</p>
         ${chLine}
+        ${!v.solo ? `<div id="rematchBox">${rematchHTML(v)}</div>` : ''}
         ${fresh && S.tally ? lootPanelHTML() : ''}
         <div class="emoji-row">${mine.tiers.map(t => t ? `<span title="${TIERS[t].name}">${TIERS[t].emoji}</span>` : '<span title="Miss">⬛</span>').join('')}</div>
         ${podium}
         ${breakdown}
         <div class="final-actions">
-          <button class="btn primary" id="shareBtn">Copy result</button>
+          <button class="btn ${v.solo ? 'primary' : ''}" id="shareBtn">Copy result</button>
           ${v.solo && !v.daily ? '<button class="btn" id="challengeBtn">Copy challenge link</button>' : ''}
-          ${isHost && !v.daily ? `<button class="btn" id="againBtn">${v.solo ? 'Play again' : 'Back to lobby'}</button>` : ''}
-          ${!isHost ? '<p class="muted small">Waiting for the host to start another game…</p>' : ''}
+          ${v.solo && isHost && !v.daily ? '<button class="btn" id="againBtn">Play again</button>' : ''}
           <button class="btn ghost" id="homeBtn">Home</button>
         </div>
       </div>`;
     $('#shareBtn').onclick = () => copy(shareText(v, mine));
     const cb = $('#challengeBtn'); if (cb) cb.onclick = () => copy(`Can you beat my ${mine.score} on Bernargoat? Same prompts, same rules:\n${challengeLink(v, mine.score)}`);
-    const ab = $('#againBtn'); if (ab) ab.onclick = () => { if (v.solo) { S.challenge = null; dispatch({ type: 'lobby' }); } else dispatch({ type: 'lobby' }); };
+    if (v.solo) { const ab = $('#againBtn'); if (ab) ab.onclick = () => { S.challenge = null; dispatch({ type: 'lobby' }); }; }
+    else bindRematch();
     $('#homeBtn').onclick = () => { teardown(); show('home'); renderHome(); };
   }
   function gameOverLoot(v, mine) {

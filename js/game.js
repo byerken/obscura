@@ -39,6 +39,7 @@
   };
   const RULE_LABEL = { majority: 'more than half', twothirds: 'two-thirds', unanimous: 'everyone', any: 'any one player' };
 
+  const FUSE_TOPIC_ANSWERS = 10, FUSE_TOPIC_BOOMS = 2;
   function clampSettings(s) {
     const d = DEFAULTS();
     const o = Object.assign({}, d, s || {});
@@ -168,7 +169,7 @@
       this.games++;
       this.buildDeck();
       this.players.forEach(p => {
-        p.score = 0; p.lives = this.s.lives; p.out = false; p.spectator = !p.connected; p.tiers = []; p.answers = []; p.hist = new Set(); p.rs = null;
+        p.score = 0; p.lives = this.s.lives; p.out = false; p.spectator = !p.connected; p.tiers = []; p.answers = []; p.hist = new Set(); p.rs = null; p.again = false;
       });
       this.round = 0; this.skipsUsed = 0; this.history = []; this.outOrder = []; this.lastSkipped = null; this.reveal = null; this.boom = null;
       if (this.s.mode === 'fuse') this.fuseInit(); else this.newRound();
@@ -177,7 +178,16 @@
       if (by != null && !this.isHost(by)) return;
       this.phase = 'lobby';
       for (const [id, p] of [...this.players]) if (!p.connected) { this.players.delete(id); this.order = this.order.filter(x => x !== id); }
-      this.players.forEach(p => { p.spectator = false; p.out = false; p.rs = null; });
+      this.players.forEach(p => { p.spectator = false; p.out = false; p.rs = null; p.again = false; });
+      this.changed();
+    }
+    // after a party game anyone can vote for a rematch; it starts with the same settings once every connected player is in
+    wantAgain(id) {
+      const p = this.players.get(id);
+      if (this.phase !== 'final' || !p) return;
+      p.again = !p.again;
+      const here = [...this.players.values()].filter(q => q.connected);
+      if (here.length && here.every(q => q.again)) return this.start();
       this.changed();
     }
 
@@ -191,12 +201,13 @@
       this.topic = this.drawTopic();
       this.beginIntro();
     }
-    beginIntro() {
+    beginIntro(keep) {
       this.phase = 'intro';
       this.skipVotes = new Set();
       this.deadline = this.now() + this.s.intro * 1000;
       this.players.forEach(p => { p.rs = this.freshRs(); });
-      if (this.fuse) { this.fuse.used = new Set(); this.fuse.chain = []; this.fuse.turnLen = this.s.fuseStart; }
+      if (this.fuse && !keep) { Object.assign(this.fuse, { used: new Set(), chain: [], booms: 0, logged: 0 }); }
+      if (this.fuse) this.fuse.turnLen = this.s.fuseStart;
       this.changed();
     }
     tick() {
@@ -364,7 +375,7 @@
     // ---------- fuse ----------
     fuseInit() {
       const r = E.rng(this.seed + ':order');
-      this.fuse = { order: E.shuffle(this.active().map(p => p.id), r), turnIdx: 0, used: new Set(), chain: [], turnLen: this.s.fuseStart, turn: null, turnDeadline: 0, topics: 0 };
+      this.fuse = { order: E.shuffle(this.active().map(p => p.id), r), turnIdx: 0, used: new Set(), chain: [], booms: 0, logged: 0, turnLen: this.s.fuseStart, turn: null, turnDeadline: 0, topics: 0 };
       this.fuseTopic();
     }
     fuseTopic() {
@@ -426,8 +437,16 @@
         if (p.lives <= 0) { p.out = true; this.outOrder.push(p.id); }
         (p.rs ? p.rs.tried : []).forEach(k => p.hist.add(k));
       }
-      this.boom = { pid: f.turn, player: p ? p.name : '?', lives: p ? p.lives : 0, out: p ? p.out : false, q: this.topic.q, chain: f.chain.slice(), list: E.answerList(this.topic), usedNames: f.chain.map(c => c.answer) };
-      this.history.push({ q: this.topic.q, rows: f.chain.map(c => ({ pid: c.pid, tier: c.tier })), boom: f.turn });
+      // a topic lives on through booms until it has had 10+ answers, 2 booms, or is nearly used up
+      f.booms++;
+      const alive = f.order.filter(id => { const q = this.players.get(id); return q && q.connected && !q.out; });
+      const ending = f.order.length > 1 ? alive.length <= 1 : alive.length === 0;
+      const left = E.compile(this.topic).entries.length - f.used.size;
+      const keep = !ending && f.chain.length < FUSE_TOPIC_ANSWERS && f.booms < FUSE_TOPIC_BOOMS && left > 2;
+      this.boom = { pid: f.turn, player: p ? p.name : '?', lives: p ? p.lives : 0, out: p ? p.out : false, q: this.topic.q, chain: f.chain.slice(), keep,
+        count: f.chain.length, booms: f.booms, list: keep ? null : E.answerList(this.topic), usedNames: f.chain.map(c => c.answer) };
+      this.history.push({ q: this.topic.q, rows: f.chain.slice(f.logged).map(c => ({ pid: c.pid, tier: c.tier })), boom: f.turn });
+      f.logged = f.chain.length;
       this.phase = 'boom';
       this.deadline = this.now() + 6000;
       this.changed();
@@ -445,8 +464,9 @@
       }
       if (!this.players.get(this.boom.pid).out && !multi) f.turn = this.boom.pid;
       f.turnLen = this.s.fuseStart;
+      const keep = this.boom.keep;
       this.boom = null;
-      this.fuseTopic();
+      if (keep) this.beginIntro(true); else this.fuseTopic();
     }
 
     finish() {
@@ -496,6 +516,7 @@
         case 'power': return this.power(id, a.kind);
         case 'start': return this.start(id);
         case 'lobby': return this.toLobby(id);
+        case 'again': return this.wantAgain(id);
         case 'settings': return this.setSettings(id, a.s);
       }
     }
@@ -510,7 +531,7 @@
         ruleLabel: RULE_LABEL[this.s.skipRule], customCount: this.custom.length,
         players: this.order.map(pid => this.players.get(pid)).filter(Boolean).map(p => ({
           id: p.id, name: p.name, av: p.av || '', score: p.score, lives: p.lives, connected: p.connected, host: p.host, out: p.out, spectator: p.spectator,
-          done: !!(p.rs && p.rs.result), skip: this.skipVotes.has(p.id),
+          done: !!(p.rs && p.rs.result), skip: this.skipVotes.has(p.id), again: !!p.again,
         })),
       };
       v.myTiers = me && me.tiers ? me.tiers.slice(-60) : [];
@@ -527,7 +548,7 @@
       }
       if (this.phase === 'reveal' && this.reveal) v.reveal = this.reveal;
       if ((this.phase === 'fuse' || this.phase === 'intro') && this.fuse) {
-        v.fuse = { turn: this.fuse.turn, turnDeadline: this.fuse.turnDeadline, turnLen: this.fuse.turnLen, chain: this.fuse.chain.slice(-30), count: this.fuse.chain.length };
+        v.fuse = { turn: this.fuse.turn, turnDeadline: this.fuse.turnDeadline, turnLen: this.fuse.turnLen, chain: this.fuse.chain.slice(-30), count: this.fuse.chain.length, booms: this.fuse.booms };
       }
       if (this.phase === 'boom') v.boom = this.boom;
       if (this.phase === 'final') { v.final = this.final; v.history = this.history; }
