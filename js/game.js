@@ -71,6 +71,7 @@
       this.s = clampSettings(opts.settings);
       this.seed = opts.seed || Math.random().toString(36).slice(2, 10);
       this.solo = !!opts.solo;
+      this.powersOK = !!opts.solo && !opts.daily && !opts.noPowers;   // solo free play only: dailies and challenges stay fair
       this.daily = opts.daily || null;
       this.onChange = opts.onChange || (() => {});
       this.now = opts.now || (() => Date.now());
@@ -180,7 +181,7 @@
       this.changed();
     }
 
-    freshRs() { return { attempts: 0, result: null, pending: null, feedback: null, lastRejected: null, tried: [] }; }
+    freshRs() { return { attempts: 0, result: null, pending: null, feedback: null, lastRejected: null, tried: [], powers: {}, hint: null, double: false }; }
 
     // ---------- classic ----------
     newRound() {
@@ -202,7 +203,7 @@
       const t = this.now();
       if (this.phase === 'intro' && t >= this.deadline) {
         if (this.s.mode === 'fuse') this.fuseBegin();
-        else { this.phase = 'answer'; this.deadline = t + this.s.timer * 1000; this.changed(); }
+        else { this.phase = 'answer'; this.answerStart = t; this.deadline = t + this.s.timer * 1000; this.changed(); }
       } else if (this.phase === 'answer' && t >= this.deadline + 800) {
         this.endAnswer();
       } else if (this.phase === 'reveal' && this.reveal && this.reveal.voting && t >= this.reveal.voteDeadline) {
@@ -281,7 +282,7 @@
       this.changed();
     }
     lock(p, r, text) {
-      p.rs.result = { entry: r.entry, tier: r.tier, name: r.name, fuzzy: !!r.fuzzy, fixed: !!(r.fixed || r.fuzzy), text };
+      p.rs.result = { entry: r.entry, tier: r.tier, name: r.name, fuzzy: !!r.fuzzy, fixed: !!(r.fixed || r.fuzzy), text, secs: Math.max(0, Math.round((this.now() - (this.answerStart || this.now())) / 100) / 10) };
       p.rs.pending = null; p.rs.feedback = null;
     }
     checkAllDone() {
@@ -299,7 +300,8 @@
         const r = (p.rs && p.rs.result) || { miss: true, text: '' };
         const row = { pid: p.id, player: p.name, text: r.text || '', tier: 0, pts: 0, bonus: 0, fuzzy: !!r.fuzzy };
         if (r.entry != null) {
-          row.answer = r.name; row.tier = r.tier; row.pts = E.points(r.tier, r.fuzzy);
+          row.answer = r.name; row.tier = r.tier; row.pts = E.points(r.tier, r.fuzzy) * (p.rs.double ? 2 : 1);
+          if (p.rs.double) row.double = true;
           if (this.s.uniqueBonus && act.length >= 2 && counts.get(r.entry) === 1) row.bonus = E.UNIQUE_BONUS;
           if (counts.get(r.entry) > 1) row.shared = counts.get(r.entry);
         } else if (r.appeal) {
@@ -459,6 +461,27 @@
       this.changed();
     }
 
+    // ---------- solo power-ups ----------
+    power(id, kind) {
+      const p = this.players.get(id);
+      if (!this.powersOK || this.phase !== 'answer' || !p || !p.rs || p.rs.result || p.rs.powers[kind]) return false;
+      const rs = p.rs;
+      if (kind === 'time') this.deadline += 10000;
+      else if (kind === 'double') rs.double = true;
+      else if (kind === 'scout') {
+        const tried = new Set(rs.tried);
+        const pool = E.compile(this.topic).entries.filter(e => e.tier >= 3 && !e.keys.some(k => tried.has(k)) && /^[A-Za-z]/.test(e.name));
+        const pick = pool.filter(e => e.tier === 3).concat(pool.filter(e => e.tier === 4));
+        const e = (pick.length ? pick : pool)[Math.floor(Math.random() * (pick.length || pool.length))];
+        if (!e) return false;
+        const shape = e.name.replace(/[A-Za-z0-9\u00C0-\u024F]/g, '_');
+        rs.hint = { tier: e.tier, mask: e.name[0].toUpperCase() + shape.slice(1), words: e.name.split(/\s+/).length };
+      } else return false;
+      rs.powers[kind] = true;
+      this.changed();
+      return true;
+    }
+
     // ---------- dispatcher ----------
     handle(id, a) {
       if (!a || typeof a !== 'object') return;
@@ -470,6 +493,7 @@
         case 'skip': return this.voteSkip(id);
         case 'vote': return this.vote(id, a.target, !!a.yes);
         case 'next': return this.next(id);
+        case 'power': return this.power(id, a.kind);
         case 'start': return this.start(id);
         case 'lobby': return this.toLobby(id);
         case 'settings': return this.setSettings(id, a.s);
@@ -482,7 +506,7 @@
       const t = this.now();
       const v = {
         phase: this.phase, now: t, deadline: this.deadline, me: id, hostId: this.hostId, solo: this.solo, daily: this.daily,
-        seed: this.seed, s: Object.assign({}, this.s), round: this.round, rounds: this.s.rounds, mode: this.s.mode,
+        seed: this.seed, s: Object.assign({}, this.s), powersOK: this.powersOK, round: this.round, rounds: this.s.rounds, mode: this.s.mode,
         ruleLabel: RULE_LABEL[this.s.skipRule], customCount: this.custom.length,
         players: this.order.map(pid => this.players.get(pid)).filter(Boolean).map(p => ({
           id: p.id, name: p.name, av: p.av || '', score: p.score, lives: p.lives, connected: p.connected, host: p.host, out: p.out, spectator: p.spectator,
@@ -497,7 +521,8 @@
       if (me && me.rs) {
         const rs = me.rs;
         v.rs = { attempts: rs.attempts, max: this.s.attempts, feedback: rs.feedback, pending: rs.pending ? { name: rs.pending.name, tier: rs.pending.tier, text: rs.pending.text } : null,
-          result: rs.result ? Object.assign({}, rs.result, { pts: rs.result.entry != null ? E.points(rs.result.tier, rs.result.fuzzy) : 0 }) : null,
+          result: rs.result ? Object.assign({}, rs.result, { pts: rs.result.entry != null ? E.points(rs.result.tier, rs.result.fuzzy) * (rs.double ? 2 : 1) : 0, double: rs.double }) : null,
+          powers: Object.assign({}, rs.powers), hint: rs.hint, double: rs.double,
           canAppeal: !!(this.s.appeals && this.active().length >= 2 && rs.lastRejected && !rs.result && this.phase === 'answer'), lastRejected: rs.lastRejected };
       }
       if (this.phase === 'reveal' && this.reveal) v.reveal = this.reveal;

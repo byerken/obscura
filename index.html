@@ -5,13 +5,13 @@
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>Obscura — name what nobody else sees</title>
 <meta name="description" content="A free reverse-popularity trivia game. The rarer your correct answer, the more it's worth. Daily puzzle, solo, and peer-to-peer party rooms with topic skip votes.">
-<meta name="theme-color" content="#070b1a">
+<meta name="theme-color" content="#0a0b22">
 <meta property="og:title" content="Obscura — name what nobody else sees">
 <meta property="og:description" content="Reverse-popularity trivia. Obvious answers score little; obscure ones score big. Play the daily, or start a party room.">
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Ccircle cx='32' cy='32' r='30' fill='%23070b1a'/%3E%3Ccircle cx='32' cy='32' r='17' fill='none' stroke='%236ef0ff' stroke-width='5'/%3E%3Ccircle cx='32' cy='32' r='5' fill='%23f6c945'/%3E%3C/svg%3E">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-<link href="https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@400;500;600;700&family=JetBrains+Mono:wght@500;700&display=swap" rel="stylesheet">
+<link href="https://fonts.googleapis.com/css2?family=Press+Start+2P&family=Pixelify+Sans:wght@400;500;600;700&display=swap" rel="stylesheet">
 <link rel="stylesheet" href="css/style.css">
 </head>
 <body>
@@ -21,64 +21,90 @@
   <button class="brand" id="brandBtn" aria-label="Obscura home">
     <span class="brand-mark" aria-hidden="true"></span><span>OBSCURA</span>
   </button>
-  <nav class="topnav">
-    <button class="icon-btn" data-open="howto" aria-label="How to play" title="How to play">?</button>
-    <button class="icon-btn" data-open="stats" aria-label="Statistics" title="Statistics">▥</button>
-    <button class="icon-btn" data-open="prefs" aria-label="Preferences" title="Preferences">⚙</button>
-  </nav>
+  <div class="tb-right">
+    <div class="tb-chips" id="tbChips">
+      <span class="chip-lv" id="tbLv" title="Your level">LV 1</span>
+      <span class="chip-coin" id="tbCoins" title="Coins: spend them on power-ups in free play"><i class="coin"></i><b>50</b></span>
+    </div>
+    <nav class="topnav">
+      <button class="icon-btn" id="musicBtn" aria-label="Music" aria-pressed="false" title="Music">♪</button>
+      <button class="icon-btn" data-open="howto" aria-label="How to play" title="How to play">?</button>
+      <button class="icon-btn" data-open="stats" aria-label="Profile and trophies" title="Profile and trophies">★</button>
+      <button class="icon-btn" data-open="prefs" aria-label="Options" title="Options">⚙</button>
+    </nav>
+  </div>
 </header>
 
 <main id="main">
-  <!-- HOME -->
+  <!-- HOME: title screen -->
   <section id="home" class="screen">
-    <div class="hero">
-      <h1 class="title">OBSCURA</h1>
-      <p class="tagline">Name what nobody else sees.</p>
-      <p class="sub">Every prompt has dozens of right answers. Obvious ones are worth little; the deeper you dig, the brighter you shine.</p>
+    <div class="title-block">
+      <h1 class="logo" id="logo" aria-label="Obscura">OBSCURA</h1>
+      <div class="splash" id="splash" aria-hidden="true"></div>
+      <p class="tagline">Name what nobody else sees. <span>The rarer the answer, the bigger the loot.</span></p>
     </div>
 
-    <div class="home-grid">
-      <article class="card daily-card" id="dailyCard">
-        <div class="eyebrow">Daily sky</div>
-        <h2 id="dailyTitle">Daily #—</h2>
-        <p id="dailyMeta" class="muted">Same 7 prompts for everyone, every day.</p>
-        <button class="btn primary big" id="dailyBtn">Start the daily</button>
-      </article>
+    <div class="home-cols">
+      <nav class="menu" id="menu" aria-label="Main menu">
+        <button class="mbtn gold" id="dailyBtn">
+          <span class="mb-ico" aria-hidden="true">☀️</span>
+          <span class="mb-txt"><b id="dailyTitle">DAILY QUEST</b><small id="dailyMeta">Same 7 prompts for everyone, every day.</small></span>
+          <span class="mb-go" aria-hidden="true">▶</span>
+        </button>
+        <button class="mbtn green" id="soloBtn">
+          <span class="mb-ico" aria-hidden="true">⚔️</span>
+          <span class="mb-txt"><b>FREE PLAY</b><small>Your categories and timer. Power-ups unlocked.</small></span>
+          <span class="mb-go" aria-hidden="true">▶</span>
+        </button>
+        <button class="mbtn blue" id="partyBtn" aria-expanded="false" aria-controls="partyPanel">
+          <span class="mb-ico" aria-hidden="true">🎉</span>
+          <span class="mb-txt"><b>PARTY</b><small>Up to 12 friends. Share a 4-letter code.</small></span>
+          <span class="mb-go" aria-hidden="true">▼</span>
+        </button>
+        <div class="party-panel pnl" id="partyPanel" hidden>
+          <button class="btn primary big" id="hostBtn">Host a room</button>
+          <div class="join-row">
+            <input id="codeInput" maxlength="4" placeholder="CODE" autocapitalize="characters" autocomplete="off" spellcheck="false" aria-label="Room code">
+            <button class="btn" id="joinBtn">Join</button>
+          </div>
+          <p class="muted small" id="netNote"></p>
+        </div>
+        <div class="menu-row">
+          <button class="mbtn mini" data-open="howto"><span aria-hidden="true">📜</span> How to play</button>
+          <button class="mbtn mini" data-open="stats"><span aria-hidden="true">🏅</span> Trophies</button>
+          <button class="mbtn mini" data-open="prefs"><span aria-hidden="true">⚙️</span> Options</button>
+        </div>
+      </nav>
 
-      <article class="card">
-        <div class="eyebrow">Solo</div>
-        <h2>Free play</h2>
-        <p class="muted">Pick categories, timer, rounds and mode. Get a challenge link to send to a friend.</p>
-        <button class="btn big" id="soloBtn">Set up a game</button>
-      </article>
-
-      <article class="card party-card">
-        <div class="eyebrow">Party · up to 12</div>
-        <h2>Play with friends</h2>
-        <div class="who-row">
+      <aside class="profile pnl" id="profileCard" aria-label="Your player">
+        <div class="pc-top">
           <button class="avatar-pick" id="avatarBtn" type="button" aria-label="Choose your character" title="Choose your character"></button>
-          <label class="field">
-            <span>Your name</span>
+          <label class="field pc-name">
+            <span>Player name</span>
             <input id="nameInput" maxlength="16" autocomplete="nickname" placeholder="Stargazer">
           </label>
         </div>
-        <div class="row">
-          <button class="btn big" id="hostBtn">Host a room</button>
+        <div class="pc-lv"><span class="lv-badge" id="pcLv">LV 1</span><span class="pc-title" id="pcTitle">Streetlight</span></div>
+        <div class="xpbar" aria-hidden="true"><i id="pcXp"></i></div>
+        <div class="xp-num" id="pcXpNum">0 / 100 XP</div>
+        <div class="pc-stats">
+          <div><i class="coin" aria-hidden="true"></i><b id="pcCoins">50</b><small>coins</small></div>
+          <div><span aria-hidden="true">🏅</span><b id="pcAch">0</b><small>trophies</small></div>
+          <div><span aria-hidden="true">📖</span><b id="pcCodex">0</b><small>codex</small></div>
         </div>
-        <div class="join-row">
-          <input id="codeInput" maxlength="4" placeholder="CODE" autocapitalize="characters" autocomplete="off" spellcheck="false" aria-label="Room code">
-          <button class="btn" id="joinBtn">Join</button>
-        </div>
-        <p class="muted small" id="netNote"></p>
-      </article>
+        <div class="pc-trophies" id="pcTrophies"></div>
+      </aside>
     </div>
 
-    <div class="tier-legend" aria-label="Scoring tiers">
-      <div class="tl t1"><i class="shape"></i><b>Moon</b><span>Obvious · 10</span></div>
-      <div class="tl t2"><i class="shape"></i><b>Planet</b><span>Solid · 25</span></div>
-      <div class="tl t3"><i class="shape"></i><b>Star</b><span>Rare · 50</span></div>
-      <div class="tl t4"><i class="shape"></i><b>Nebula</b><span>Deep cut · 75</span></div>
-      <div class="tl t5"><i class="shape"></i><b>Quasar</b><span>One in a billion · 100</span></div>
+    <div class="loot-table" aria-label="Scoring tiers">
+      <div class="lt-head">LOOT TABLE</div>
+      <div class="lt-slots">
+        <div class="slot t1"><i class="shape"></i><b>Moon</b><span>Obvious · 10</span></div>
+        <div class="slot t2"><i class="shape"></i><b>Planet</b><span>Solid · 25</span></div>
+        <div class="slot t3"><i class="shape"></i><b>Star</b><span>Rare · 50</span></div>
+        <div class="slot t4"><i class="shape"></i><b>Nebula</b><span>Deep cut · 75</span></div>
+        <div class="slot t5"><i class="shape"></i><b>Quasar</b><span>Legendary · 100</span></div>
+      </div>
     </div>
   </section>
 
@@ -128,7 +154,7 @@
   <section id="game" class="screen" hidden>
     <div class="hud">
       <div class="hud-left"><span id="roundLabel" class="pill">Round 1/7</span><span id="catLabel" class="pill ghost"></span></div>
-      <div class="hud-right"><span id="scoreLabel" class="score">0</span><span class="muted small">pts</span></div>
+      <div class="hud-right"><span class="combo" id="combo" hidden></span><span class="score-box"><span id="scoreLabel" class="score">0</span><span class="pts-lbl">PTS</span></span></div>
     </div>
     <div class="trail" id="trail" aria-label="Your rounds so far" hidden></div>
 
@@ -141,12 +167,14 @@
         <div class="clock" id="clock">25</div>
       </div>
 
+      <div id="hintBox" class="hint-box" hidden></div>
       <div id="skipBox" class="skip-box"></div>
 
       <form id="answerForm" class="answer-form" autocomplete="off">
         <input id="answerInput" maxlength="80" placeholder="Type your answer…" autocomplete="off" autocorrect="off" autocapitalize="off" spellcheck="false" aria-label="Your answer">
-        <button class="btn primary" id="answerBtn" type="submit">Submit</button>
+        <button class="btn primary" id="answerBtn" type="submit">GO ⏎</button>
       </form>
+      <div class="hotbar" id="hotbar" hidden></div>
       <div id="feedback" class="feedback" aria-live="polite"></div>
 
       <div id="phaseBody"></div>
@@ -172,6 +200,13 @@
     <li><b>One answer locks in.</b> Keep guessing until you land a valid one or time runs out. Typos, plurals, surnames and extra words like “oak <i>tree</i>” are fine.</li>
     <li><b>Don't like the topic?</b> Hit <em>Skip topic</em>. If more than half the room agrees (you can change the threshold), it's swapped.</li>
   </ol>
+  <h3>Loot &amp; power-ups</h3>
+  <ul class="rules">
+    <li><b>XP and levels:</b> every point you score is XP. Level up to earn new titles.</li>
+    <li><b>Coins:</b> earned from points, combos and fast answers. Spend them in free play on <b>⏳ +10s</b>, <b>🔍 Scout</b> (shows the shape of a rare answer) or <b>✖2 Double</b> (this round scores double). Dailies and challenge links stay power-up free, so they're fair.</li>
+    <li><b>Combo:</b> Stars or better in a row build a 🔥 combo for bonus coins and XP.</li>
+    <li><b>Codex:</b> every answer you find is saved, so you can see how much of each topic you've discovered.</li>
+  </ul>
   <h3>Party extras</h3>
   <ul class="rules">
     <li><b>Lone star bonus:</b> +20 if nobody else in the room gave your answer.</li>
@@ -184,7 +219,7 @@
 
 <dialog id="stats" class="modal">
   <form method="dialog" class="modal-close"><button aria-label="Close">✕</button></form>
-  <h2>Your sky</h2>
+  <h2>Profile &amp; trophies</h2>
   <div id="statsBody"></div>
 </dialog>
 
@@ -193,8 +228,9 @@
   <h2>Preferences</h2>
   <div class="settings">
     <label class="toggle"><input type="checkbox" id="prefSound"><span>Sound effects</span></label>
+    <label class="toggle"><input type="checkbox" id="prefMusic"><span>Music</span></label>
     <label class="toggle"><input type="checkbox" id="prefMotion"><span>Reduce motion</span></label>
-    <label class="toggle"><input type="checkbox" id="prefStars"><span>Animated starfield</span></label>
+    <label class="toggle"><input type="checkbox" id="prefStars"><span>Animated world</span></label>
   </div>
   <p class="muted small">Stored only in this browser. Obscura has no accounts, no ads, and no trackers.</p>
 </dialog>
@@ -212,6 +248,9 @@
 </dialog>
 
 <div id="toast" class="toast" role="status" aria-live="polite"></div>
+<div id="banner" class="banner" aria-live="polite" hidden></div>
+<div id="achStack" class="ach-stack" aria-live="polite"></div>
+<div id="fxLayer" class="fx-layer" aria-hidden="true"></div>
 
 <script src="https://unpkg.com/mqtt@5.10.1/dist/mqtt.min.js" defer></script>
 <script src="js/data.js" defer></script>
@@ -226,6 +265,9 @@
 <script src="js/net.js" defer></script>
 <script src="js/dive.js" defer></script>
 <script src="js/arena.js" defer></script>
+<script src="js/world.js" defer></script>
+<script src="js/chip.js" defer></script>
+<script src="js/meta.js" defer></script>
 <script src="js/app.js" defer></script>
 </body>
 </html>

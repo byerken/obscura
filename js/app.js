@@ -20,7 +20,8 @@
     get(k) { try { return sessionStorage.getItem('obscura.' + k); } catch (e) { return null; } },
     set(k, v) { try { sessionStorage.setItem('obscura.' + k, v); } catch (e) { /* ignore */ } },
   };
-  const prefs = Object.assign({ sound: true, motion: matchMedia('(prefers-reduced-motion: reduce)').matches, stars: true }, store.get('prefs', {}));
+  const prefs = Object.assign({ sound: true, music: false, motion: matchMedia('(prefers-reduced-motion: reduce)').matches, stars: true }, store.get('prefs', {}));
+  const Meta = window.Meta, Chip = window.Chip;
 
   // ---------- state ----------
   const S = {
@@ -146,59 +147,41 @@
     } catch (err) { toast('Couldn\'t read that image. Try a JPEG or PNG.'); }
   });
 
-  // ---------- sound ----------
-  let actx = null;
-  function beep(freq, dur, type, vol, slide) {
-    if (!prefs.sound) return;
-    try {
-      actx = actx || new (window.AudioContext || window.webkitAudioContext)();
-      const o = actx.createOscillator(), g = actx.createGain();
-      o.type = type || 'sine'; o.frequency.value = freq;
-      if (slide) o.frequency.exponentialRampToValueAtTime(slide, actx.currentTime + dur);
-      g.gain.setValueAtTime(vol || 0.08, actx.currentTime);
-      g.gain.exponentialRampToValueAtTime(0.0001, actx.currentTime + dur);
-      o.connect(g); g.connect(actx.destination); o.start(); o.stop(actx.currentTime + dur);
-    } catch (e) { /* audio unavailable */ }
-  }
+  // ---------- sound (chiptune, see chip.js) ----------
+  Chip.configure({ sfx: () => prefs.sound });
   const sfx = {
-    tier(t) { const f = [0, 330, 392, 523, 659, 880][t] || 220; beep(f, 0.18, 'triangle', 0.09); if (t >= 4) setTimeout(() => beep(f * 1.5, 0.25, 'sine', 0.07), 110); if (t === 5) setTimeout(() => beep(f * 2, 0.4, 'sine', 0.06), 230); },
-    miss() { beep(180, 0.25, 'sawtooth', 0.04, 90); },
-    tick() { beep(880, 0.05, 'square', 0.03); },
-    skip() { beep(500, 0.15, 'sine', 0.06, 900); },
-    boom() { beep(120, 0.6, 'sawtooth', 0.09, 40); },
+    tier(t) { if (!prefs.sound) return; const n = [0, 60, 64, 67, 71, 76][t] || 55; Chip.sfx.coin(); if (t >= 4) setTimeout(() => Chip.sfx.select(), 90); void n; },
+    miss() { Chip.sfx.error(); },
+    tick() { Chip.sfx.tick(); },
+    heart() { Chip.sfx.heart(); },
+    skip() { Chip.sfx.whoosh(); },
+    boom() { Chip.sfx.sad(); },
   };
+  let audioArmed = false;
+  document.addEventListener('pointerdown', () => {
+    if (audioArmed) return; audioArmed = true;
+    Chip.unlockAudio(); if (prefs.music) Chip.music(true);
+  }, { capture: true });
+  // hover blips and click clicks on game-style buttons
+  let lastBlip = 0;
+  document.addEventListener('pointerover', e => {
+    const b = e.target.closest('.mbtn, .btn, .hb, .icon-btn, .chip span, .seg span');
+    if (!b || (e.relatedTarget && b.contains(e.relatedTarget)) || b.disabled) return;
+    const t = performance.now(); if (t - lastBlip < 45) return; lastBlip = t;
+    if (audioArmed) Chip.sfx.blip();
+  });
+  document.addEventListener('click', e => {
+    const b = e.target.closest('.mbtn, .btn, .icon-btn');
+    if (b && !b.disabled && !b.closest('.hb')) Chip.sfx.select();
+  });
 
   window.Dive.configure({ sound: () => prefs.sound, calm: () => prefs.motion });
   window.Arena.configure({ sound: () => prefs.sound, calm: () => prefs.motion });
 
-  // ---------- starfield ----------
-  (function sky() {
-    const c = $('#sky'), x = c.getContext('2d');
-    let stars = [], w, h, raf;
-    function size() {
-      const dpr = Math.min(2, window.devicePixelRatio || 1);
-      w = c.width = innerWidth * dpr; h = c.height = innerHeight * dpr;
-      c.style.width = innerWidth + 'px'; c.style.height = innerHeight + 'px';
-      const n = Math.round((innerWidth * innerHeight) / 5000);
-      const r = E.rng(7);
-      stars = Array.from({ length: n }, () => ({ x: r() * w, y: r() * h, r: (r() * r() * 1.6 + 0.3) * dpr, p: r() * 6.28, s: 0.4 + r() * 1.4, hue: r() < 0.15 ? (r() < 0.5 ? 45 : 190) : 220 }));
-      draw(0);
-    }
-    function draw(t) {
-      x.clearRect(0, 0, w, h);
-      const anim = prefs.stars && !prefs.motion;
-      for (const s of stars) {
-        const a = anim ? 0.45 + 0.55 * Math.abs(Math.sin(s.p + t * 0.0006 * s.s)) : 0.75;
-        x.fillStyle = `hsla(${s.hue},80%,${s.hue === 220 ? 92 : 75}%,${a})`;
-        x.beginPath(); x.arc(s.x, s.y, s.r, 0, 6.283); x.fill();
-      }
-    }
-    function loop(t) { draw(t); raf = requestAnimationFrame(loop); }
-    window.addEventListener('resize', size);
-    size();
-    window.__sky = { restart() { cancelAnimationFrame(raf); if (prefs.stars && !prefs.motion) raf = requestAnimationFrame(loop); else draw(0); } };
-    window.__sky.restart();
-  })();
+  // ---------- pixel world (see world.js) ----------
+  window.World.init($('#sky'));
+  window.__sky = { restart() { window.World.set({ on: prefs.stars, calm: prefs.motion }); } };
+  window.__sky.restart();
 
   // ---------- custom topics ----------
   function loadCustom() {
@@ -242,7 +225,7 @@
     teardown();
     S.role = 'solo'; S.me = 'me';
     S.challenge = opts.challenge || null;
-    S.game = new Game({ settings: opts.settings, seed: opts.seed, solo: true, daily: opts.daily || null, custom: loadCustom(), onChange: onGameChange });
+    S.game = new Game({ settings: opts.settings, seed: opts.seed, solo: true, daily: opts.daily || null, noPowers: !!opts.challenge, custom: loadCustom(), onChange: onGameChange });
     S.game.addPlayer('me', store.get('name', 'You') || 'You', true, myAvatar());
     if (opts.autostart) S.game.start('me'); else onGameChange();
   }
@@ -336,6 +319,7 @@
   function receive(v) {
     const prev = S.view;
     S.view = v;
+    if (v.phase !== 'lobby' && v.phase !== 'final' && (!prev || prev.phase === 'lobby' || prev.phase === 'final')) resetTally(v);
     if (v.phase === 'lobby') { show('lobby'); renderLobby(v); return; }
     if (v.phase === 'final') { show('final'); renderFinal(v, prev); return; }
     show('game');
@@ -494,9 +478,14 @@
     if (canType && (newTopic || (prev && (prev.phase !== v.phase || (prev.fuse && prev.fuse.turn !== v.fuse.turn))))) setTimeout(() => input.focus({ preventScroll: true }), 30);
 
     // feedback
+    trackLock(v);
     renderFeedback(v, prev);
     renderTrail(v);
     maybeDive(v);
+    roundLoot(v);
+    renderHotbar(v);
+    renderHint(v);
+    renderCombo(v);
 
     // body
     const body = $('#phaseBody');
@@ -511,6 +500,7 @@
     }
 
     // sounds on transitions
+    if (prev && prev.phase !== v.phase && v.phase === 'reveal') S.revealAt = performance.now();
     if (prev && prev.phase !== v.phase) {
       if (v.phase === 'boom') sfx.boom();
     }
@@ -518,7 +508,7 @@
     if (prev && v.fuse && prev.fuse && v.fuse.count > prev.fuse.count) {
       const c = v.fuse.chain[v.fuse.chain.length - 1];
       if (c) {
-        if (c.pid === v.me) { input.value = ''; window.Dive.pop({ tier: c.tier, pts: c.pts }); }
+        if (c.pid === v.me) { input.value = ''; window.Dive.pop({ tier: c.tier, pts: c.pts }); fuseLoot(v, c); }
         else sfx.tier(c.tier);
       }
     }
@@ -622,6 +612,7 @@
       fixed: !!(r ? r.fixed : row.fuzzy), taxed: !!(r ? r.fuzzy && r.tier >= 3 : row.fuzzy && row.tier >= 3),
       timeUp: miss && !text, streak, firstEver,
     }).then(() => {
+      S.revealAt = performance.now();
       setScore(S.scoreTarget);
       if (S.view) renderTrail(S.view);
       if (S.afterDive) { const f = S.afterDive; S.afterDive = null; setTimeout(f, 150); }
@@ -663,7 +654,7 @@
         html = `<div class="fb bad ${f.kind}"><span class="ico">${icon}</span><span>${f.text ? `<b>${esc(f.text)}</b>: ` : ''}${esc(f.msg)}</span>${left}
           ${rs.canAppeal ? `<button class="btn small ghost" data-act="appeal" type="button" title="The room votes after the round. If most agree, it counts as a Star.">⚖ Appeal “${esc(rs.lastRejected)}”</button>` : ''}</div>`;
         if (prevRs && JSON.stringify(prevRs.feedback) !== JSON.stringify(f)) {
-          sfx.miss(); input.select();
+          sfx.miss(); input.select(); fxFlash('rgba(255,77,109,.22)'); shake();
           const form = $('#answerForm'); form.classList.remove('shake'); void form.offsetWidth; form.classList.add('shake');
         }
       }
@@ -711,19 +702,27 @@
     const nextBtn = isHost || v.solo
       ? `<button class="btn primary big" data-act2="next">${last ? 'See final results →' : 'Next round →'}</button>`
       : `<p class="muted center">Waiting for the host to continue…</p>`;
+    const loot = S.loot && S.loot.key === lootKey(v) ? S.loot : null;
+    const lootRow = loot ? `<div class="loot-row"><span class="xp">+${loot.xp} XP</span><span class="cn"><i class="coin"></i>+${loot.coins}</span>${loot.combo >= 2 ? `<span class="cb">🔥 x${loot.combo} combo</span>` : ''}${loot.fast ? '<span class="cb">⚡ fast</span>' : ''}${loot.isNew ? '<span class="new">📖 new codex entry</span>' : ''}${loot.dbl ? '<span class="cb">✖2 doubled</span>' : ''}</div>` : '';
+    const codex = Meta.codex(r.q);
+    const total = [1, 2, 3, 4, 5].reduce((n, t) => n + r.list[t].length, 0);
+    const pct = total ? Math.round(100 * codex.size / total) : 0;
     return `<div class="reveal card">
       <ul class="rv-list">${rows}</ul>${timer}
-      <div class="center">${nextBtn}</div>
-      ${answerListHTML(r.list, r.rows.map(x => x.answer).filter(Boolean))}
+      ${lootRow}
+      <div class="center">${nextBtn}${v.solo ? '<div class="muted small" style="margin-top:6px">or press Enter</div>' : ''}</div>
+      <div class="codex"><div class="codex-head"><span>📖 CODEX</span><span>${codex.size} / ${total} found</span></div><div class="xpbar"><i style="width:${pct}%"></i></div></div>
+      ${answerListHTML(r.list, r.rows.map(x => x.answer).filter(Boolean), null, codex)}
     </div>`;
   }
-  function answerListHTML(list, highlight, used) {
+  function answerListHTML(list, highlight, used, got) {
     const hl = new Set((highlight || []).map(x => x.toLowerCase()));
     const us = new Set((used || []).map(x => x.toLowerCase()));
+    got = got || new Set();
     const total = [1, 2, 3, 4, 5].reduce((n, t) => n + list[t].length, 0);
     return `<details class="answers"><summary>See all ${total} accepted answers</summary>
       ${[5, 4, 3, 2, 1].filter(t => list[t].length).map(t => `<div class="al-tier t${t}"><div class="al-head">${tierBadge(t)} <span class="muted small">${TIERS[t].pts} pts</span></div>
-        <p>${list[t].map(n => `<span class="${hl.has(n.toLowerCase()) ? 'hl' : ''} ${us.has(n.toLowerCase()) ? 'used' : ''}">${esc(n)}</span>`).join('')}</p></div>`).join('')}
+        <p>${list[t].map(n => `<span class="${hl.has(n.toLowerCase()) ? 'hl' : ''} ${us.has(n.toLowerCase()) ? 'used' : ''} ${got.has(n) ? 'got' : ''}">${esc(n)}</span>`).join('')}</p></div>`).join('')}
     </details>`;
   }
   function fuseHTML(v) {
@@ -762,6 +761,230 @@
     }).join('');
   }
 
+  // ---------- loot, power-ups, combos, effects ----------
+  const POWERS = [
+    { k: 'time', ic: '⏳', name: '+10 sec', cost: 15, tip: 'Add 10 seconds to the clock' },
+    { k: 'scout', ic: '🔍', name: 'Scout', cost: 25, tip: 'Reveal the shape of a rare answer' },
+    { k: 'double', ic: '✖2', name: 'Double', cost: 40, tip: 'This round scores double' },
+  ];
+  function lootKey(v) { return v.seed + '|' + v.round + '|' + (v.topic ? v.topic.q : ''); }
+  function resetTally(v) { S.tally = { xp: 0, coins: 0, ach: [], lvFrom: Meta.lv().lv, found: 0, key: v.seed }; }
+  function comboOf(tiers) { let n = 0; for (let i = tiers.length - 1; i >= 0 && tiers[i] >= 3; i--) n++; return n; }
+
+  // wait for the plunge (and any banner) to finish before showing loot effects
+  function later(fn) {
+    const go = () => { if (window.Dive.active() || S.bannerBusy) setTimeout(go, 160); else fn(); };
+    go();
+  }
+
+  // remember how much time was left at the moment you locked in (for the Clutch trophy)
+  function trackLock(v) {
+    const r = v.rs && v.rs.result;
+    const k = lootKey(v);
+    if (v.phase === 'answer' && r && !r.miss && S.lockKey !== k) { S.lockKey = k; S.lockLeft = v.deadline - now(); }
+  }
+
+  function roundLoot(v) {
+    if (v.mode !== 'classic' || v.phase !== 'reveal' || !v.reveal) return;
+    const k = lootKey(v);
+    if (S.lootDone === k) return;
+    S.lootDone = k;
+    const row = v.reveal.rows.find(x => x.pid === v.me);
+    const meP = v.players.find(p => p.id === v.me);
+    if (!row || !meP || meP.spectator) return;
+    const pts = (row.pts || 0) + (row.bonus || 0);
+    const r = v.rs && v.rs.result;
+    const combo = row.tier >= 3 ? comboOf(v.myTiers || []) : 0;
+    const fast = !!(r && !r.miss && r.secs != null && r.secs <= 5 && row.tier);
+    const xp = pts + 5 + (combo >= 2 ? combo * 5 : 0);
+    const coins = Math.floor(pts / 10) + (combo >= 2 ? combo : 0) + (fast ? 2 : 0);
+    const isNew = row.answer ? Meta.discover(v.reveal.q, row.answer) : false;
+    if (isNew && S.tally) S.tally.found++;
+    S.loot = { key: k, xp, coins, combo, fast, isNew, dbl: !!row.double };
+    S.bodyHTML = null;   // redraw the reveal card with the loot row
+    later(() => {
+      Meta.award(xp, coins, 'round');
+      flyLoot(xp, coins);
+      if (row.tier >= 3) Meta.unlock('star');
+      if (row.tier >= 4) Meta.unlock('nebula');
+      if (row.tier >= 5) Meta.unlock('quasar');
+      if (combo >= 3) Meta.unlock('combo3');
+      if (combo >= 5) Meta.unlock('combo5');
+      if (r && !r.miss && row.tier && r.secs != null && r.secs <= 3) Meta.unlock('speed');
+      if (row.tier && S.lockKey === k && S.lockLeft != null && S.lockLeft < 2000) Meta.unlock('clutch');
+    });
+  }
+  function fuseLoot(v, c) {
+    const xp = c.pts + 3, coins = Math.floor(c.pts / 10);
+    Meta.discover(v.topic && v.topic.q, c.answer);
+    later(() => {
+      Meta.award(xp, coins, 'round'); flyLoot(xp, coins);
+      if (c.tier >= 3) Meta.unlock('star');
+      if (c.tier >= 4) Meta.unlock('nebula');
+      if (c.tier >= 5) Meta.unlock('quasar');
+    });
+  }
+
+  function renderHotbar(v) {
+    const hb = $('#hotbar');
+    const rs = v.rs || {};
+    const on = v.powersOK && v.mode === 'classic' && (v.phase === 'intro' || (v.phase === 'answer' && !rs.result));
+    if (!on) { hb.hidden = true; if (hb.innerHTML) hb.innerHTML = ''; return; }
+    hb.hidden = false;
+    const coins = Meta.get().coins, used = rs.powers || {};
+    const html = POWERS.map(p => {
+      const dis = used[p.k] || v.phase !== 'answer' || coins < p.cost;
+      return `<button type="button" class="hb t-${p.k} ${used[p.k] ? 'used' : ''} ${p.k === 'double' && rs.double ? 'active-double' : ''}" data-power="${p.k}" ${dis ? 'disabled' : ''} title="${esc(p.tip)}${coins < p.cost && !used[p.k] ? ' (not enough coins)' : ''}"><span class="ic">${p.ic}</span><b>${esc(p.name)}</b><small><i class="coin"></i>${p.cost}</small></button>`;
+    }).join('') + (v.phase === 'intro' ? '<div class="hotbar-note">Power-ups unlock when the clock starts</div>' : '');
+    if (hb.innerHTML !== html) hb.innerHTML = html;
+  }
+  $('#hotbar').addEventListener('click', e => {
+    const b = e.target.closest('[data-power]'); if (!b || b.disabled) return;
+    const p = POWERS.find(x => x.k === b.dataset.power);
+    if (!p || S.role !== 'solo' || !S.game) return;
+    if (Meta.get().coins < p.cost) { toast('Not enough coins'); return; }
+    if (!S.game.power(S.me, p.k)) return;
+    Meta.spend(p.cost);
+    Chip.sfx.power();
+    const r = b.getBoundingClientRect();
+    fxNum(r.left + r.width / 2, r.top - 6, `-${p.cost}`, 'var(--gold)');
+    fxBurst(r.left + r.width / 2, r.top + r.height / 2, p.k === 'double' ? '#ff6bd6' : p.k === 'scout' ? '#ffd23f' : '#6ef0ff');
+    Meta.unlock('power');
+    const v = S.game.view(S.me);
+    if (v.rs && v.rs.powers && POWERS.every(x => v.rs.powers[x.k])) Meta.unlock('loadout');
+    if (p.k === 'time') toast('+10 seconds!');
+    if (p.k === 'double') toast('This round scores double!');
+    input.focus({ preventScroll: true });
+  });
+
+  function renderHint(v) {
+    const box = $('#hintBox');
+    const h = v.rs && v.rs.hint;
+    const on = h && (v.phase === 'answer' || v.phase === 'reveal') && !(v.phase === 'answer' && v.rs.result);
+    if (!on || v.phase === 'reveal') { box.hidden = true; box.innerHTML = ''; return; }
+    const html = `<span class="hk">🔍 Scout report · a ${TIERS[h.tier].name} answer looks like</span><span class="mask">${esc([...h.mask].map(c => c === ' ' ? ' ' : c).join(' '))}</span>`;
+    box.hidden = false;
+    if (box.innerHTML !== html) box.innerHTML = html;
+  }
+
+  function renderCombo(v) {
+    const el = $('#combo');
+    const n = v.mode === 'classic' ? comboOf(v.myTiers || []) : 0;
+    el.hidden = n < 2;
+    el.textContent = n >= 2 ? `🔥 x${n} COMBO` : '';
+  }
+
+  // ---------- effects ----------
+  function fxNum(x, y, text, color, opts) {
+    const el = document.createElement('div');
+    el.className = 'fx-num'; el.textContent = text; el.style.left = x + 'px'; el.style.top = y + 'px';
+    if (color) el.style.setProperty('--c', color);
+    $('#fxLayer').appendChild(el);
+    const dy = (opts && opts.dy) || -60;
+    const a = el.animate([{ transform: 'translate(-50%,-50%) scale(.6)', opacity: 0 }, { transform: 'translate(-50%,-50%) scale(1.2)', opacity: 1, offset: .2 }, { transform: `translate(-50%, calc(-50% + ${dy}px)) scale(1)`, opacity: 0 }],
+      { duration: prefs.motion ? 600 : 1100, easing: 'steps(12)' });
+    a.onfinish = () => el.remove(); setTimeout(() => el.remove(), 1500);
+  }
+  function fxBurst(x, y, color, n) {
+    if (prefs.motion) return;
+    for (let i = 0; i < (n || 14); i++) {
+      const el = document.createElement('i');
+      el.className = 'fx-px'; el.style.left = x + 'px'; el.style.top = y + 'px'; el.style.setProperty('--c', color);
+      $('#fxLayer').appendChild(el);
+      const ang = Math.random() * Math.PI * 2, d = 40 + Math.random() * 70;
+      const a = el.animate([{ transform: 'translate(-50%,-50%)', opacity: 1 }, { transform: `translate(calc(-50% + ${Math.cos(ang) * d}px), calc(-50% + ${Math.sin(ang) * d + 30}px))`, opacity: 0 }],
+        { duration: 500 + Math.random() * 300, easing: 'steps(8)' });
+      a.onfinish = () => el.remove(); setTimeout(() => el.remove(), 1000);
+    }
+  }
+  function fxFlash(color) {
+    if (prefs.motion) return;
+    const el = document.createElement('div'); el.className = 'fx-flash'; el.style.setProperty('--c', color);
+    $('#fxLayer').appendChild(el); setTimeout(() => el.remove(), 400);
+  }
+  function shake() {
+    if (prefs.motion) return;
+    document.body.classList.remove('shake'); void document.body.offsetWidth; document.body.classList.add('shake');
+    setTimeout(() => document.body.classList.remove('shake'), 350);
+  }
+  // coins fly from the middle of the screen into the coin counter
+  function flyLoot(xp, coins) {
+    const target = $('#tbCoins').getBoundingClientRect();
+    const sx = innerWidth / 2, sy = innerHeight * 0.42;
+    fxNum(sx, sy - 30, `+${xp} XP`, 'var(--green)', { dy: -50 });
+    const n = Math.min(8, Math.max(coins ? 1 : 0, Math.ceil(coins / 2)));
+    if (!n || prefs.motion || !target.width) { renderChips(); if (coins) Chip.sfx.coin(); return; }
+    for (let i = 0; i < n; i++) {
+      const c = document.createElement('i'); c.className = 'coin';
+      c.style.cssText = `position:absolute;left:${sx}px;top:${sy}px;width:16px;height:16px`;
+      $('#fxLayer').appendChild(c);
+      const mx = sx + (Math.random() - .5) * 160, my = sy - 40 - Math.random() * 60;
+      const a = c.animate([{ transform: 'translate(-50%,-50%)' }, { transform: `translate(${mx - sx}px, ${my - sy}px)`, offset: .35 }, { transform: `translate(${target.left + 10 - sx}px, ${target.top + target.height / 2 - sy}px) scale(.7)` }],
+        { duration: 700 + i * 70, easing: 'ease-in', delay: i * 40 });
+      const done = () => { c.remove(); if (i === n - 1) { renderChips(true); Chip.sfx.coin(); } };
+      a.onfinish = done; setTimeout(() => { if (c.isConnected) done(); }, 1600);
+    }
+  }
+
+  // ---------- trophies, level-ups and banners ----------
+  const bannerQ = [];
+  function banner(text, sub, color, sound) {
+    bannerQ.push({ text, sub, color, sound });
+    if (!S.bannerBusy) nextBanner();
+  }
+  function nextBanner() {
+    const b = bannerQ.shift();
+    const el = $('#banner');
+    if (!b) { S.bannerBusy = false; el.hidden = true; el.innerHTML = ''; return; }
+    S.bannerBusy = true;
+    el.style.setProperty('--bc', b.color || 'var(--gold)');
+    el.innerHTML = `<div class="bn-band"></div><div class="bn-txt"><b>${esc(b.text)}</b>${b.sub ? `<small>${esc(b.sub)}</small>` : ''}</div>`;
+    el.hidden = false;
+    if (b.sound) b.sound();
+    setTimeout(nextBanner, prefs.motion ? 1600 : 2250);
+  }
+  function achToast(ico, kicker, name, desc, cls) {
+    const el = document.createElement('div');
+    el.className = 'ach ' + (cls || '');
+    el.innerHTML = `<span class="ai">${ico}</span><em>${esc(kicker)}</em><b>${esc(name)}</b><small>${esc(desc)}</small>`;
+    $('#achStack').appendChild(el);
+    setTimeout(() => { el.classList.add('out'); setTimeout(() => el.remove(), 350); }, 4200);
+  }
+  Meta.on(ev => {
+    if (ev.type === 'award' && S.tally) { S.tally.xp += Math.round(ev.xp || 0); S.tally.coins += Math.round(ev.coins || 0); }
+    if (ev.type === 'unlock') {
+      if (S.tally) S.tally.ach.push(ev.ach);
+      later(() => { achToast(ev.ach.ico, 'Trophy unlocked', ev.ach.name, ev.ach.desc); Chip.sfx.unlock(); renderProfile(); });
+    }
+    if (ev.type === 'levelup') {
+      later(() => {
+        banner('LEVEL UP!', `LV ${ev.to} · ${ev.title}`, 'var(--green)', () => Chip.sfx.levelup());
+        achToast('🆙', 'Level up', `Level ${ev.to}`, `New title: ${ev.title}`, 'lvl');
+      });
+    }
+    if (ev.type === 'spend' || ev.type === 'reset' || (ev.type === 'award' && ev.why !== 'round')) renderChips();
+    if (ev.type === 'spend' && S.view) renderHotbar(S.view);
+  });
+  function renderChips(bump) {
+    const m = Meta.get(), L = Meta.lv();
+    $('#tbLv').textContent = 'LV ' + L.lv;
+    $('#tbCoins b').textContent = m.coins;
+    if (bump) { const c = $('#tbCoins'); c.classList.remove('bump'); void c.offsetWidth; c.classList.add('bump'); }
+    if (S.view && document.body.dataset.screen === 'game') renderHotbar(S.view);
+    renderProfile();
+  }
+  function renderProfile() {
+    const m = Meta.get(), L = Meta.lv();
+    $('#pcLv').textContent = 'LV ' + L.lv;
+    $('#pcTitle').textContent = L.title;
+    $('#pcXp').style.width = (100 * L.into / L.need).toFixed(1) + '%';
+    $('#pcXpNum').textContent = `${L.into} / ${L.need} XP`;
+    $('#pcCoins').textContent = m.coins;
+    $('#pcAch').textContent = `${Object.keys(m.ach).length}/${Meta.ACH.length}`;
+    $('#pcCodex').textContent = m.found;
+    $('#pcTrophies').innerHTML = Meta.ACH.filter(a => m.ach[a.id]).map(a => `<span title="${esc(a.name)}: ${esc(a.desc)}">${a.ico}</span>`).join('');
+  }
+
   // ---------- clock loop ----------
   function frame() {
     const v = S.view;
@@ -775,10 +998,15 @@
       const clock = $('#clock');
       const showClock = ['intro', 'answer', 'fuse'].includes(v.phase);
       clock.textContent = showClock ? secs : '';
-      $('#timerBar').style.transform = `scaleX(${showClock ? Math.min(1, rem / total) : 0})`;
-      const hot = showClock && v.phase !== 'intro' && rem < 5000;
+      const frac = showClock ? Math.min(1, rem / total) : 0;
+      $('#timerBar').style.transform = `scaleX(${frac})`;
+      const lvl = v.phase === 'intro' ? 'hi' : frac > 0.5 ? 'hi' : frac > 0.25 ? 'mid' : 'low';
+      if ($('#timerWrap').dataset.lvl !== lvl) $('#timerWrap').dataset.lvl = lvl;
+      const waiting = v.phase === 'answer' && v.rs && v.rs.result;
+      const hot = showClock && v.phase !== 'intro' && rem < 5000 && !waiting;
       document.body.classList.toggle('hot', hot);
-      if (hot && secs !== S.lastBeep && secs > 0 && secs <= 3) { S.lastBeep = secs; sfx.tick(); }
+      window.World.heat(hot ? 1 - rem / 5000 : 0);
+      if (hot && secs !== S.lastBeep && secs > 0) { S.lastBeep = secs; if (secs <= 3) sfx.tick(); sfx.heart(); }
       // auto-submit whatever is typed when time runs out
       const rs = v.rs || {};
       const key = S.roundKey + '|' + (v.fuse ? v.fuse.turn + v.fuse.count : '');
@@ -793,7 +1021,8 @@
       }
       const cd = document.querySelector('[data-countdown]');
       if (cd) cd.textContent = Math.max(0, Math.ceil((+cd.dataset.countdown - now()) / 1000));
-    }
+    } else if (S.heatOn !== false) { S.heatOn = false; window.World.heat(0); document.body.classList.remove('hot'); }
+    if (document.body.dataset.screen === 'game') S.heatOn = true;
     requestAnimationFrame(frame);
   }
   requestAnimationFrame(frame);
@@ -812,7 +1041,8 @@
   function renderFinal(v, prev) {
     const isHost = v.me === v.hostId;
     const mine = v.final.find(f => f.pid === v.me) || v.final[0] || { score: 0, tiers: [], answers: [] };
-    if (prev && prev.phase !== 'final') recordGame(v, mine);
+    const fresh = !!(prev && prev.phase !== 'final');
+    if (fresh) { recordGame(v, mine); gameOverLoot(v, mine); }
     const multi = v.final.length > 1;
     const podium = multi ? `<ol class="podium">${v.final.map(f => `<li class="${f.pid === v.me ? 'me' : ''} r${f.rank}"><span class="rk">${f.rank}</span>${avatarHTML({ id: f.pid, name: f.player, av: f.av })}<b>${esc(f.player)}</b><span class="em">${f.tiers.map(t => t ? TIERS[t].emoji : '⬛').join('')}</span><span class="sc">${f.score}</span></li>`).join('')}</ol>` : '';
     const rank = scoreRank(mine.score, v);
@@ -825,6 +1055,7 @@
         <h2 class="final-score"><span>${mine.score}</span> <small>pts</small></h2>
         <p class="rank-title">${rank}</p>
         ${chLine}
+        ${fresh && S.tally ? lootPanelHTML() : ''}
         <div class="emoji-row">${mine.tiers.map(t => t ? `<span title="${TIERS[t].name}">${TIERS[t].emoji}</span>` : '<span title="Miss">⬛</span>').join('')}</div>
         ${podium}
         ${breakdown}
@@ -840,6 +1071,54 @@
     const cb = $('#challengeBtn'); if (cb) cb.onclick = () => copy(`Can you beat my ${mine.score} on Obscura? Same prompts, same rules:\n${challengeLink(v, mine.score)}`);
     const ab = $('#againBtn'); if (ab) ab.onclick = () => { if (v.solo) { S.challenge = null; dispatch({ type: 'lobby' }); } else dispatch({ type: 'lobby' }); };
     $('#homeBtn').onclick = () => { teardown(); show('home'); renderHome(); };
+  }
+  function gameOverLoot(v, mine) {
+    const multi = v.final.length > 1;
+    const st = store.get('stats', {}) || {};
+    // banner first, so it plays before any level-up
+    let text = 'GAME CLEAR', color = 'var(--gold)', snd = () => Chip.sfx.fanfare();
+    if (v.daily) text = 'DAILY COMPLETE';
+    else if (v.mode === 'fuse') {
+      if (multi && mine.rank === 1) { text = 'LAST ONE STANDING'; color = 'var(--green)'; }
+      else { text = 'BLOWN UP'; color = 'var(--red)'; snd = () => Chip.sfx.sad(); }
+    } else if (multi) {
+      if (mine.rank === 1) text = 'VICTORY!';
+      else { text = `#${mine.rank} PLACE`; color = 'var(--accent)'; }
+    } else {
+      const r = mine.score / Math.max(1, v.rounds * 100);
+      text = r >= 0.6 ? 'LEGENDARY RUN' : r >= 0.35 ? 'GREAT RUN' : 'GAME CLEAR';
+      if (r >= 0.6) color = 'var(--t5)';
+    }
+    banner(text, `${mine.score} PTS · ${scoreRank(mine.score, v)}`, color, snd);
+    // completion bonus
+    const bonusXp = (v.daily ? 50 : 25) + (multi && mine.rank === 1 ? 25 : 0);
+    const bonusCoins = (v.daily ? 20 : 10) + (multi && mine.rank === 1 ? 10 : 0);
+    Meta.award(bonusXp, bonusCoins, 'game');
+    Meta.gamePlayed();
+    Meta.unlock('first');
+    if (v.daily) Meta.unlock('daily');
+    if ((st.streak || 0) >= 3 && v.daily) Meta.unlock('streak3');
+    if (!v.solo && multi) Meta.unlock('party');
+    if (!v.solo && multi && mine.rank === 1) Meta.unlock('winner');
+    if (v.mode === 'classic' && mine.tiers.length >= 3 && mine.tiers.every(t => t > 0)) Meta.unlock('flawless');
+    if (v.mode === 'classic' && mine.score >= 500) Meta.unlock('score500');
+    renderChips();
+  }
+  function lootPanelHTML() {
+    const t = S.tally, L = Meta.lv();
+    const ups = L.lv > t.lvFrom ? `<div class="unlocked"><div><span>🆙</span><b>Level up! LV ${t.lvFrom} → LV ${L.lv} · ${esc(L.title)}</b></div></div>` : '';
+    const ach = t.ach.length ? `<h3>Trophies unlocked</h3><div class="unlocked">${t.ach.map(a => `<div><span>${a.ico}</span><span><b>${esc(a.name)}</b><br><small class="muted">${esc(a.desc)}</small></span></div>`).join('')}</div>` : '';
+    return `<div class="loot-pnl card">
+      <h3>Loot this game</h3>
+      <div class="loot-grid">
+        <div class="xp"><b>+${t.xp}</b><small>XP</small></div>
+        <div class="cn"><b>+${t.coins}</b><small>coins</small></div>
+        <div class="cx"><b>+${t.found}</b><small>codex entries</small></div>
+      </div>
+      <div class="pc-lv"><span class="lv-badge">LV ${L.lv}</span><span class="pc-title">${esc(L.title)}</span></div>
+      <div class="xpbar"><i style="width:${(100 * L.into / L.need).toFixed(1)}%"></i></div>
+      ${ups}${ach}
+    </div>`;
   }
   function scoreRank(score, v) {
     const max = (v.mode === 'fuse' ? 0 : v.rounds * 100);
@@ -869,7 +1148,11 @@
     const streak = st.lastDaily === todayStr() || st.lastDaily === todayStr(y) ? st.streak : 0;
     const total = st.tiers.reduce((a, b) => a + b, 0) || 1;
     const dailies = Object.entries(st.daily || {}).sort().slice(-7);
+    const m = Meta.get(), L = Meta.lv();
     $('#statsBody').innerHTML = `
+      <div class="pc-lv"><span class="lv-badge">LV ${L.lv}</span><span class="pc-title">${esc(L.title)}</span><span class="muted small" style="margin-left:auto">${m.xp} XP total</span></div>
+      <div class="xpbar"><i style="width:${(100 * L.into / L.need).toFixed(1)}%"></i></div>
+      <div class="xp-num" style="margin-bottom:14px">${L.into} / ${L.need} XP to LV ${L.lv + 1}</div>
       <div class="stat-grid">
         <div><b>${st.games}</b><span>games</span></div>
         <div><b>${streak}</b><span>daily streak</span></div>
@@ -878,10 +1161,14 @@
       </div>
       <h3>Answers by tier</h3>
       <div class="tier-bars">${[5, 4, 3, 2, 1, 0].map(t => `<div class="tb t${t}"><span class="tbl">${t ? TIERS[t].emoji + ' ' + TIERS[t].name : '⬛ Miss'}</span><span class="bar"><i style="width:${(100 * (st.tiers[t] || 0) / total).toFixed(1)}%"></i></span><span class="n">${st.tiers[t] || 0}</span></div>`).join('')}</div>
+      <h3>Trophies · ${Object.keys(m.ach).length}/${Meta.ACH.length}</h3>
+      <div class="ach-grid">${Meta.ACH.map(a => `<div class="${m.ach[a.id] ? '' : 'locked'}"><span class="ai">${a.ico}</span><b>${esc(a.name)}</b><small>${esc(a.desc)}</small></div>`).join('')}</div>
+      <p class="muted small">🪙 ${m.coins} coins · 📖 ${m.found} answers in your codex</p>
       ${dailies.length ? `<h3>Recent dailies</h3><ul class="dailies">${dailies.reverse().map(([d, r]) => `<li><span>#${dailyNo(d)}</span><span>${r.tiers.map(t => t ? TIERS[t].emoji : '⬛').join('')}</span><b>${r.score}</b></li>`).join('')}</ul>` : ''}
       <div class="row"><button class="btn small ghost" id="exportStats">Export my data</button><button class="btn small ghost" id="resetStats">Reset stats</button></div>`;
     $('#exportStats').onclick = () => copy(JSON.stringify(store.get('stats', {})));
-    $('#resetStats').onclick = () => { if (confirm('Reset all stats on this device?')) { store.set('stats', null); renderStats(); renderHome(); } };
+    $('#resetStats').textContent = 'Reset everything';
+    $('#resetStats').onclick = () => { if (confirm('Reset stats, levels, coins, trophies and codex on this device? This cannot be undone.')) { store.set('stats', null); Meta.reset(); renderStats(); renderHome(); } };
   }
 
   // ---------- HOME ----------
@@ -890,11 +1177,12 @@
   function renderHome() {
     renderAvatarBtn();
     const d = todayStr();
-    $('#dailyTitle').textContent = `Daily #${dailyNo(d)}`;
     const st = store.get('stats', {}) || {};
     const played = st.daily && st.daily[d];
-    $('#dailyMeta').innerHTML = played ? `Done today · <b>${played.score}</b> pts ${played.tiers.map(t => t ? TIERS[t].emoji : '⬛').join('')}` : 'Same 7 prompts for everyone, every day. 25 seconds each.';
-    $('#dailyBtn').textContent = played ? 'View today\'s result' : 'Start the daily';
+    $('#dailyTitle').textContent = played ? `DAILY #${dailyNo(d)} ✓` : `DAILY QUEST #${dailyNo(d)}`;
+    $('#dailyMeta').innerHTML = played ? `Cleared · <b>${played.score}</b> pts ${played.tiers.map(t => t ? TIERS[t].emoji : '⬛').join('')} · tap to view` : 'Same 7 prompts for everyone today. Power-up free, so it\'s fair.';
+    $('#dailyBtn').classList.toggle('done', !!played);
+    renderChips();
     $('#nameInput').value = store.get('name', '') || '';
     $('#netNote').textContent = 'Share a 4-letter code. No accounts or downloads.';
   }
@@ -937,6 +1225,50 @@
   // keyboard: Esc on fuzzy prompt → keep typing; Enter handled by form
   document.addEventListener('keydown', e => {
     if (e.key === 'Escape' && S.view && S.view.rs && S.view.rs.pending) input.focus();
+  });
+
+  // ---------- title screen bits ----------
+  $('#logo').innerHTML = [...'OBSCURA'].map((c, i) => `<span style="animation-delay:${-i * 0.18}s">${c}</span>`).join('');
+  const SPLASH = ['203 topics!', 'Obvious is boring!', 'Dig deeper!', 'Now with power-ups!', 'Try Praseodymium!', 'No ads. No accounts.', 'Rarer = richer!', 'Collect the codex!', 'Bring 11 friends!', 'Quasars are real!', 'Skip the boring ones!', 'Mind the blob!'];
+  let splashI = Math.floor(Math.random() * SPLASH.length);
+  function setSplash() { $('#splash').textContent = SPLASH[splashI % SPLASH.length]; }
+  $('#splash').addEventListener('click', () => { splashI++; setSplash(); Chip.sfx.blip(); });
+  $('#splash').style.pointerEvents = 'auto';
+  setSplash();
+  $('#partyBtn').addEventListener('click', () => {
+    const p = $('#partyPanel'), open = p.hidden;
+    p.hidden = !open; $('#partyBtn').setAttribute('aria-expanded', String(open));
+    $('#partyBtn .mb-go').textContent = open ? '▲' : '▼';
+    if (open) setTimeout(() => $('#hostBtn').focus(), 30);
+  });
+  // arrow keys move through the main menu like a game
+  document.addEventListener('keydown', e => {
+    if (document.body.dataset.screen !== 'home' || document.querySelector('dialog[open]')) return;
+    if (e.key !== 'ArrowDown' && e.key !== 'ArrowUp') return;
+    const a = document.activeElement;
+    if (a && (a.tagName === 'INPUT' || a.tagName === 'TEXTAREA')) return;
+    const items = $$('#menu .mbtn, #partyPanel:not([hidden]) button').filter(b => b.offsetParent);
+    let i = items.indexOf(a);
+    i = e.key === 'ArrowDown' ? (i + 1) % items.length : (i <= 0 ? items.length - 1 : i - 1);
+    items[i].focus(); Chip.sfx.blip(); e.preventDefault();
+  });
+  // music toggle
+  function syncMusic() { $('#musicBtn').setAttribute('aria-pressed', String(!!prefs.music)); $('#prefMusic').checked = !!prefs.music; }
+  $('#musicBtn').addEventListener('click', () => { prefs.music = !prefs.music; store.set('prefs', prefs); Chip.music(prefs.music); syncMusic(); });
+  $('#prefMusic').addEventListener('change', e => { prefs.music = e.target.checked; store.set('prefs', prefs); Chip.music(prefs.music); syncMusic(); });
+  syncMusic();
+  // typing feel
+  let lastType = 0;
+  input.addEventListener('input', () => {
+    const t = performance.now(); if (t - lastType > 30) { lastType = t; Chip.sfx.type(); }
+    input.classList.remove('typing'); void input.offsetWidth; input.classList.add('typing');
+  });
+  // Enter continues after a solo reveal
+  document.addEventListener('keydown', e => {
+    if (e.key !== 'Enter' || !S.view || !S.view.solo || S.view.phase !== 'reveal' || window.Dive.active() || document.querySelector('dialog[open]')) return;
+    if (S.view.reveal && S.view.reveal.voting) return;
+    if (performance.now() - (S.revealAt || 0) < 500) return;
+    e.preventDefault(); Chip.sfx.select(); dispatch({ type: 'next' });
   });
 
   // ---------- boot ----------
