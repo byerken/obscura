@@ -97,4 +97,6 @@
     derive({ id: 'el_noium', cat: 'Science', q: "Name a chemical element whose name doesn't end in -IUM", from: ['elements'], test: (a, n, l) => !l.endsWith('ium'), why: n => n + ' ends in -ium.' }),
     derive({ id: 'greek_a', cat: 'Culture', q: 'Name a Greek god, goddess or Titan whose name starts with A', from: ['greek'], test: (a, n, l) => l[0] === 'a', why: n => n + " doesn't start with A." }),
   );
+  // later topic files reuse these to build more rule-based prompts
+  window.OBSCURA_DERIVE = { derive, oneWord, COUNTRIES, ANIMALS, FOODS, animalPool, foodPool, ANIMAL_NO };
 })();

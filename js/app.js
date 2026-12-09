@@ -404,6 +404,7 @@
   function receive(v) {
     const prev = S.view;
     S.view = v;
+    if (v.daily && v.phase !== 'final' && v.phase !== 'lobby') saveDailyRun(v);
     if (v.phase !== 'lobby' && v.phase !== 'final' && (!prev || prev.phase === 'lobby' || prev.phase === 'final')) resetTally(v);
     if (v.phase === 'lobby') { show('lobby'); renderLobby(v); return; }
     if (v.phase === 'final') { show('final'); renderFinal(v, prev); return; }
@@ -1281,20 +1282,44 @@
     return r >= 0.8 ? 'Event horizon — absurdly obscure' : r >= 0.6 ? 'Deep-sky observer' : r >= 0.4 ? 'Astronomer' : r >= 0.2 ? 'Stargazer' : 'Streetlight';
   }
 
+  // ---------- one daily per device ----------
+  // The run is saved as it goes. Leaving or reloading mid-daily locks it in with the score so far.
+  function saveDailyRun(v) {
+    const me = v.players.find(p => p.id === v.me);
+    store.set('dailyRun', { d: v.daily, score: me ? me.score : 0, tiers: (v.myTiers || []).slice(0, 7), round: v.round });
+  }
+  function lockDaily(d, rec) {
+    const st = store.get('stats', { games: 0, tiers: [0, 0, 0, 0, 0, 0], best: 0, daily: {}, streak: 0, bestStreak: 0, lastDaily: null });
+    st.daily = st.daily || {};
+    if (!st.daily[d]) {
+      st.daily[d] = rec;
+      const y = new Date(); y.setDate(y.getDate() - 1);
+      st.streak = st.lastDaily === todayStr(y) ? (st.streak || 0) + 1 : 1;
+      st.bestStreak = Math.max(st.bestStreak || 0, st.streak);
+      st.lastDaily = d;
+    }
+    store.set('stats', st);
+    const run = store.get('dailyRun', null); if (run && run.d === d) store.set('dailyRun', null);
+    return st;
+  }
+  // a daily that was started but never reached the results screen
+  function settleDailyRun() {
+    const run = store.get('dailyRun', null);
+    if (!run || !run.d) return;
+    if (S.view && S.view.daily === run.d && S.view.phase !== 'final') return;   // still being played right now
+    const st = store.get('stats', {}) || {};
+    if (st.daily && st.daily[run.d]) { store.set('dailyRun', null); return; }
+    lockDaily(run.d, { score: run.score || 0, tiers: run.tiers || [], answers: [], quit: true });
+  }
+
   // ---------- stats ----------
   function recordGame(v, mine) {
     const st = store.get('stats', { games: 0, tiers: [0, 0, 0, 0, 0, 0], best: 0, daily: {}, streak: 0, bestStreak: 0, lastDaily: null });
     st.games++;
     mine.tiers.forEach(t => { st.tiers[t] = (st.tiers[t] || 0) + 1; });
     if (v.mode === 'classic') st.best = Math.max(st.best, mine.score);
-    if (v.daily && !st.daily[v.daily]) {
-      st.daily[v.daily] = { score: mine.score, tiers: mine.tiers, answers: mine.answers };
-      const y = new Date(); y.setDate(y.getDate() - 1);
-      st.streak = st.lastDaily === todayStr(y) ? st.streak + 1 : 1;
-      st.bestStreak = Math.max(st.bestStreak || 0, st.streak);
-      st.lastDaily = v.daily;
-    }
     store.set('stats', st);
+    if (v.daily) lockDaily(v.daily, { score: mine.score, tiers: mine.tiers, answers: mine.answers });
   }
   function renderStats() {
     const st = store.get('stats', { games: 0, tiers: [0, 0, 0, 0, 0, 0], best: 0, daily: {}, streak: 0, bestStreak: 0 });
@@ -1330,11 +1355,12 @@
 
   function renderHome() {
     renderAvatarBtn();
+    settleDailyRun();
     const d = todayStr();
     const st = store.get('stats', {}) || {};
     const played = st.daily && st.daily[d];
     $('#dailyTitle').textContent = played ? `DAILY #${dailyNo(d)} ✓` : `DAILY QUEST #${dailyNo(d)}`;
-    $('#dailyMeta').innerHTML = played ? `Cleared · <b>${played.score}</b> pts ${played.tiers.map(t => t ? TIERS[t].emoji : '⬛').join('')} · tap to view` : 'Same 7 prompts for everyone today. Power-up free, so it\'s fair.';
+    $('#dailyMeta').innerHTML = played ? `${played.quit ? 'Ended early' : 'Cleared'} · <b>${played.score}</b> pts${played.tiers.length ? ' ' + played.tiers.map(t => t ? TIERS[t].emoji : '⬛').join('') : ''} · tap to view` : 'Same 7 prompts for everyone today. Power-up free, so it\'s fair.';
     $('#dailyBtn').classList.toggle('done', !!played);
     renderChips();
     $('#nameInput').value = store.get('name', '') || '';
@@ -1342,6 +1368,7 @@
   }
   $('#dailyBtn').addEventListener('click', () => {
     const d = todayStr();
+    settleDailyRun();
     const st = store.get('stats', {}) || {};
     if (st.daily && st.daily[d]) {
       const r = st.daily[d];
@@ -1349,6 +1376,7 @@
       S.view = null;
       return;
     }
+    store.set('dailyRun', { d, score: 0, tiers: [], round: 0 });   // counts as played from the first second
     startSolo({ settings: { mode: 'classic', rounds: 7, timer: 25, intro: 5, skipVote: true, maxSkips: 2, spelling: 'standard', attempts: 0, cats: CATS() }, seed: 'daily-' + d, daily: d, autostart: true });
   });
   $('#soloBtn').addEventListener('click', () => startSolo({ settings: store.get('settings', {}) }));
@@ -1358,7 +1386,7 @@
   $('#codeInput').addEventListener('input', e => { e.target.value = e.target.value.toUpperCase().replace(/[^A-Z]/g, ''); });
   $('#nameInput').addEventListener('change', e => store.set('name', e.target.value.trim().slice(0, 16)));
   $('#brandBtn').addEventListener('click', () => {
-    if (S.role && S.view && S.view.phase !== 'lobby' && S.view.phase !== 'final' && !confirm('Leave the current game?')) return;
+    if (S.role && S.view && S.view.phase !== 'lobby' && S.view.phase !== 'final' && !confirm(S.view.daily ? 'Leave the daily? You only get one go per day, so it ends here with your score so far.' : 'Leave the current game?')) return;
     teardown(); show('home'); renderHome();
   });
 

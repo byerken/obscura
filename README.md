@@ -71,7 +71,7 @@ Plus a +20 lone-star bonus (party). Room-approved appeals score as Stars.
 
 ## 4. Tech
 
-- `js/data.js` … `js/data7.js`: 203 topics in 10 categories, ~30,500 answers with tiers, aliases, "nope" notes and ambiguity hints. `data3.js` builds letter-rule topics ("a country with a Z", "an animal with a double letter") from the base lists, keeping their rarity tiers and explaining near-misses ("France doesn't end in A").
+- `js/data.js` … `js/data10.js`: 309 topics in 10 categories, ~41,000 answers with tiers, aliases, "nope" notes and ambiguity hints. `data3.js` builds letter-rule topics ("a country with a Z", "an animal with a double letter") from the base lists, keeping their rarity tiers and explaining near-misses ("France doesn't end in A").
 - `js/engine.js`: normalisation (accents, articles, `C++`/`C#`, "Sea of …"), matching, typo distance (OSA), scoring, seeded RNG, custom-topic parser.
 - `js/game.js`: the host-authoritative state machine (classic + fuse, skip votes, appeals, lone-star). It can be unit-tested in Node.
 - `js/net.js`: party rooms with no game server. The host's browser runs the game. Guests and host exchange small JSON messages through free public MQTT-over-WebSocket brokers (HiveMQ, EMQX, Mosquitto, with automatic fallback). The room code is the topic. (WebRTC was tried first but failed on many NATs without a TURN server.)
@@ -91,4 +91,4 @@ python3 -m http.server 8765
 ### Known limitations
 - Rooms use public test brokers. Anyone who knows a room code could join, and the relay isn't guaranteed. For anything serious, point `BROKERS` in `js/net.js` at your own broker.
 - If the host closes their tab, the room ends. There's no host migration.
-- The daily is the same per calendar day in each player's local time zone.
+- The daily is the same per calendar day in each player's local time zone, and each device gets one go: leaving or reloading mid-run locks it in with the score so far.
