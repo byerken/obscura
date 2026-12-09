@@ -38,30 +38,68 @@
   };
   function vibrate(p) { try { const ua = navigator.userActivation; if (navigator.vibrate && (!ua || ua.hasBeenActive)) navigator.vibrate(p); } catch (e) { /* none */ } }
 
-  // ---------- creature ----------
+  // ---------- creature: a pixel sprite, one SVG unit = one pixel ----------
+  const R = (x, y, w, h, c) => `<rect x="${x}" y="${y}" width="${w || 1}" height="${h || 1}" class="${c}"/>`;
   const MOUTH = {
-    smile: 'M-15,16 Q0,30 15,16',
-    flat: 'M-12,22 Q0,21 12,22',
-    strain: 'M-13,25 Q0,13 13,25',
-    open: 'M-13,14 Q0,44 13,14 Q0,22 -13,14 Z',
-    grin: 'M-18,12 Q0,38 18,12 Q0,20 -18,12 Z',
+    smile: R(-3, 3, 1, 1, 'm') + R(3, 3, 1, 1, 'm') + R(-2, 4, 5, 1, 'm'),
+    flat: R(-2, 4, 5, 1, 'm'),
+    strain: [-3, -2, -1, 0, 1, 2, 3].map((x, i) => R(x, i % 2 ? 3 : 4, 1, 1, 'm')).join(''),
+    open: R(-2, 2, 5, 1, 'm') + R(-3, 3, 1, 3, 'm') + R(3, 3, 1, 3, 'm') + R(-2, 6, 5, 1, 'm') + R(-2, 3, 5, 3, 'mi'),
+    grin: R(-4, 2, 9, 1, 'm') + R(-4, 3, 1, 2, 'm') + R(4, 3, 1, 2, 'm') + R(-3, 5, 7, 1, 'm') + R(-3, 3, 7, 2, 'mi') + R(-3, 3, 7, 1, 'tt'),
   };
+  const BROWS = {
+    calm: R(-8, -8, 4, 1, 'm') + R(4, -8, 4, 1, 'm'),
+    worried: R(-8, -7, 2, 1, 'm') + R(-6, -8, 2, 1, 'm') + R(6, -7, 2, 1, 'm') + R(4, -8, 2, 1, 'm'),
+    angry: R(-8, -9, 2, 1, 'm') + R(-6, -8, 2, 1, 'm') + R(6, -9, 2, 1, 'm') + R(4, -8, 2, 1, 'm'),
+  };
+  let SPRITE = '';
+  function sprite() {
+    if (SPRITE) return SPRITE;
+    let out = '';
+    // ground shadow, antennae, feet (drawn first so the body overlaps them)
+    out += R(-10, 14, 20, 1, 'sh') + R(-7, 15, 14, 1, 'sh');
+    [[-4, -12], [-5, -13], [-5, -14], [-6, -15], [-7, -16]].forEach(([x, y]) => { out += R(x, y, 1, 1, 'a') + R(-x - 1, y, 1, 1, 'a'); });
+    out += R(-10, -19, 3, 3, 'o') + R(-9, -18, 1, 1, 'orb') + R(7, -19, 3, 3, 'o') + R(8, -18, 1, 1, 'orb');
+    out += R(-10, -18, 1, 1, 'orb') + R(-9, -19, 1, 1, 'orb') + R(8, -19, 1, 1, 'orb') + R(9, -18, 1, 1, 'orb');
+    out += R(-9, 10, 6, 4, 'o') + R(-8, 10, 4, 3, 'd') + R(3, 10, 6, 4, 'o') + R(4, 10, 4, 3, 'd');
+    // body: run-length rows of outline / light / base / dark pixels
+    const rad = 12.6;
+    for (let y = -13; y <= 12; y++) {
+      let run = null;
+      const flush = () => { if (run) { out += R(run.x, y, run.w, 1, run.c); run = null; } };
+      for (let x = -13; x <= 13; x++) {
+        const d = Math.hypot(x + 0.5, y + 0.5);
+        let c = null;
+        if (d <= rad) {
+          const sh = (x + 0.5 + (y + 0.5) * 1.2) / (rad * 1.6);
+          c = d > rad - 1.3 ? 'o' : sh < -0.38 ? 'l' : sh > 0.32 || d > rad - 2.4 && sh > 0 ? 'd' : 'b';
+          if ((x / 7) ** 2 + ((y - 6) / 4.5) ** 2 < 1 && c !== 'o') c = 'bl';
+        }
+        if (c && run && run.c === c) run.w++;
+        else { flush(); if (c) run = { x, w: 1, c }; }
+      }
+      flush();
+    }
+    out += R(-7, -9, 2, 1, 'hl') + R(-8, -8, 1, 2, 'hl');
+    out += R(-10, -3, 1, 1, 'd') + R(9, -5, 1, 1, 'd') + R(7, 8, 2, 1, 'd');
+    // cheeks, eyes
+    out += R(-11, 1, 2, 1, 'ck') + R(9, 1, 2, 1, 'ck');
+    for (const ex of [-8, 3]) {   // rounded eyes: 3-5-5-5-3 pixel rows with a dark rim underneath
+      out += R(ex + 1, -6, 3, 1, 'ew') + R(ex, -5, 5, 4, 'ew') + R(ex + 1, -1, 3, 1, 'ew');
+      out += R(ex + 1, 0, 3, 1, 'd') + R(ex - 1, -5, 1, 4, 'd') + R(ex + 5, -5, 1, 4, 'd');
+    }
+    SPRITE = out;
+    return out;
+  }
   function creatureSVG() {
-    return `<svg class="cr" viewBox="-110 -110 220 220" aria-hidden="true">
-      <defs><radialGradient id="crGrad" cx="36%" cy="30%" r="78%"><stop offset="0" stop-color="#ffffff" stop-opacity=".55"></stop><stop offset=".32" class="s1"></stop><stop offset="1" class="s2"></stop></radialGradient></defs>
+    return `<svg class="cr" viewBox="-15 -21 30 38" shape-rendering="crispEdges" aria-hidden="true">
       <g class="cr-all">
-        <g class="cr-ant"><path d="M-20,-46 Q-30,-74 -46,-84" /><path d="M20,-46 Q30,-74 46,-84" /><circle class="cr-orb" cx="-47" cy="-86" r="8" /><circle class="cr-orb" cx="47" cy="-86" r="8" /></g>
-        <ellipse class="cr-foot" cx="-26" cy="52" rx="15" ry="9" /><ellipse class="cr-foot" cx="26" cy="52" rx="15" ry="9" />
-        <circle class="cr-body" r="56" fill="url(#crGrad)" />
-        <ellipse cx="0" cy="22" rx="32" ry="24" fill="#fff" opacity=".13" />
-        <circle class="cr-spot" cx="-34" cy="-26" r="5" /><circle class="cr-spot" cx="38" cy="-18" r="4" /><circle class="cr-spot" cx="30" cy="36" r="5" />
-        <path class="cr-vein" d="M-46,-6 l8,4 l-3,7 M44,6 l-8,3 l3,7" />
-        <circle class="cr-cheek" cx="-37" cy="12" r="7" /><circle class="cr-cheek" cx="37" cy="12" r="7" />
-        <g class="cr-eye" transform="translate(-19,-12)"><circle r="15" fill="#fff" /><circle class="cr-pupil" r="7" fill="#0b0d1a" /><circle class="cr-shine" r="2.6" cx="-3" cy="-3" fill="#fff" /></g>
-        <g class="cr-eye" transform="translate(19,-12)"><circle r="15" fill="#fff" /><circle class="cr-pupil" r="7" fill="#0b0d1a" /><circle class="cr-shine" r="2.6" cx="-3" cy="-3" fill="#fff" /></g>
-        <path class="cr-brow l" d="M-32,-33 L-9,-31" /><path class="cr-brow r" d="M9,-31 L32,-33" />
-        <path class="cr-mouth" d="${MOUTH.smile}" />
-        <path class="cr-sweat" d="M50,-34 q7,11 0,15 q-7,-4 0,-15z" />
+        ${sprite()}
+        <g class="cr-pupil">${R(-7, -4, 2, 3, 'pp')}${R(4, -4, 2, 3, 'pp')}${R(-7, -4, 1, 1, 'ew')}${R(4, -4, 1, 1, 'ew')}</g>
+        <g class="cr-brows">${BROWS.calm}</g>
+        <g class="cr-mouth">${MOUTH.smile}</g>
+        <g class="cr-vein">${R(-12, -4, 1, 1, 'vn')}${R(-11, -3, 1, 1, 'vn')}${R(-12, -2, 1, 1, 'vn')}${R(11, -2, 1, 1, 'vn')}${R(10, -1, 1, 1, 'vn')}${R(11, 0, 1, 1, 'vn')}</g>
+        <g class="cr-sweat">${R(11, -10, 1, 1, 'sw')}${R(10, -9, 3, 2, 'sw')}</g>
       </g>
     </svg>`;
   }
@@ -72,9 +110,10 @@
     A.cr = el.querySelector('.ar-creature');
     A.svg = el.querySelector('.cr');
     A.all = el.querySelector('.cr-all');
-    A.pupils = [...el.querySelectorAll('.cr-pupil')];
+    A.pupils = el.querySelector('.cr-pupil');
     A.mouth = el.querySelector('.cr-mouth');
-    A.brows = [...el.querySelectorAll('.cr-brow')];
+    A.brows = el.querySelector('.cr-brows');
+    A.ring = el.querySelector('.ar-ring');
     A.seatsEl = el.querySelector('.ar-seats');
     A.fx = el.querySelector('.ar-fx');
     A.seats = new Map(); A.key = '';
@@ -91,6 +130,14 @@
     // rotate the ring so you sit at the bottom, nearest your answer box
     const mi = Math.max(0, ids.indexOf(A.me));
     const rx = Math.max(60, A.w / 2 - 54), ry = Math.max(60, A.h / 2 - 46);
+    const ringKey = Math.round(rx) + 'x' + Math.round(ry);
+    if (A.ring && A.ring.dataset.k !== ringKey) {
+      A.ring.dataset.k = ringKey;
+      const n = Math.max(24, Math.round(Math.PI * (rx + ry) / 18));
+      let html = '';
+      for (let i = 0; i < n; i++) { const a = i / n * Math.PI * 2; html += `<i style="left:${Math.round(A.w / 2 + Math.cos(a) * rx)}px;top:${Math.round(A.h / 2 + Math.sin(a) * ry)}px"></i>`; }
+      A.ring.innerHTML = html;
+    }
     ids.forEach((id, i) => {
       const a = Math.PI / 2 + ((i - mi) / Math.max(1, n)) * Math.PI * 2;
       const s = A.seats.get(id);
@@ -171,15 +218,15 @@
     let lx = 0, ly = 0;
     const s = look && A.seats.get(look);
     if (s && A.w) { const dx = s.x - A.w / 2, dy = s.y - A.h / 2, d = Math.hypot(dx, dy) || 1; lx = dx / d; ly = dy / d; }
-    A.cr.style.transform = `translate(calc(-50% + ${sx + lx * 6 * (1 + f)}px), calc(-50% + ${sy + ly * 5}px)) scale(${scale.toFixed(3)})`;
+    A.cr.style.transform = `translate(calc(-50% + ${Math.round(sx + lx * 6 * (1 + f))}px), calc(-50% + ${Math.round(sy + ly * 5)}px)) scale(${(Math.round(scale * 20) / 20).toFixed(2)})`;
     A.svg.style.setProperty('--h', hue.toFixed(0));
-    A.svg.style.setProperty('--glow', (0.35 + f * 0.65).toFixed(2));
-    A.pupils.forEach(p => p.setAttribute('transform', `translate(${(lx * 6).toFixed(1)},${(ly * 6).toFixed(1)}) scale(${(1 - f * 0.35).toFixed(2)})`));
+    const px = Math.max(-1, Math.min(1, Math.round(lx * 1.4))), py = Math.max(-1, Math.min(1, Math.round(ly * 1.4)));
+    const pk = px + ',' + py + (f > 0.7 ? 's' : '');
+    if (A.pupils.dataset.k !== pk) { A.pupils.dataset.k = pk; A.pupils.setAttribute('transform', `translate(${px},${py})`); }
     const mood = A.mood || (f < 0.4 ? 'smile' : f < 0.72 ? 'flat' : 'strain');
-    if (A.mouth.dataset.m !== mood) { A.mouth.dataset.m = mood; A.mouth.setAttribute('d', MOUTH[mood]); A.mouth.classList.toggle('filled', mood === 'open' || mood === 'grin'); }
-    const angry = mood === 'strain' || mood === 'open';
-    A.brows[0].setAttribute('transform', angry ? 'rotate(14 -20 -32)' : f > 0.4 ? 'rotate(-8 -20 -32)' : '');
-    A.brows[1].setAttribute('transform', angry ? 'rotate(-14 20 -32)' : f > 0.4 ? 'rotate(8 20 -32)' : '');
+    if (A.mouth.dataset.m !== mood) { A.mouth.dataset.m = mood; A.mouth.innerHTML = MOUTH[mood]; }
+    const brow = mood === 'strain' || mood === 'open' ? 'angry' : f > 0.4 ? 'worried' : 'calm';
+    if (A.brows.dataset.b !== brow) { A.brows.dataset.b = brow; A.brows.innerHTML = BROWS[brow]; }
     A.el.classList.toggle('sweaty', f > 0.55);
     A.el.classList.toggle('veiny', f > 0.8);
   }

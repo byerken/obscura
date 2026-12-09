@@ -662,24 +662,29 @@ body.calm .answer-form.shake, body.calm .score.bump, body.calm .rv.me { animatio
 /* ───────── Party arena ───────── */
 .arena { position: relative; height: 330px; border-radius: 22px; overflow: hidden; touch-action: manipulation;
   background: radial-gradient(closest-side, rgba(110,240,255,.08), transparent 70%), rgba(10,14,34,.55); border: 1px solid var(--line); }
-.ar-ring { position: absolute; left: 50%; top: 50%; width: calc(100% - 108px); height: calc(100% - 92px); transform: translate(-50%, -50%); border-radius: 50%; border: 1px dashed rgba(140,160,255,.18); }
-.ar-creature { position: absolute; left: 50%; top: 50%; width: 130px; height: 130px; transform: translate(-50%, -50%) scale(.72); will-change: transform; z-index: 1; }
-.cr { width: 100%; height: 100%; overflow: visible; --h: 168; --glow: .4; filter: drop-shadow(0 0 calc(var(--glow) * 22px) hsl(var(--h) 90% 60% / .55)); }
-.cr .s1 { stop-color: hsl(var(--h) 75% 62%); }
-.cr .s2 { stop-color: hsl(var(--h) 70% 32%); }
-.cr-ant path { fill: none; stroke: hsl(var(--h) 60% 45%); stroke-width: 5; stroke-linecap: round; }
-.cr-orb { fill: #fff6b0; filter: drop-shadow(0 0 6px #ffe36b); }
-.cr-foot { fill: hsl(var(--h) 60% 30%); }
-.cr-spot { fill: hsl(var(--h) 60% 30%); opacity: .45; }
-.cr-cheek { fill: #ff7aa8; opacity: .45; }
-.cr-brow { stroke: #0b0d1a; stroke-width: 5; stroke-linecap: round; }
-.cr-mouth { fill: none; stroke: #0b0d1a; stroke-width: 5; stroke-linecap: round; stroke-linejoin: round; }
-.cr-mouth.filled { fill: #3a0a1c; }
-.cr-sweat { fill: #9be7ff; opacity: 0; transition: opacity .3s; }
-.cr-vein { fill: none; stroke: #ff3b5c; stroke-width: 2.5; stroke-linecap: round; opacity: 0; transition: opacity .3s; }
-.arena.sweaty .cr-sweat { opacity: .9; animation: sweat 1s ease-in infinite; }
-.arena.veiny .cr-vein { opacity: .9; }
-@keyframes sweat { from { transform: translateY(-4px); } to { transform: translateY(10px); opacity: 0; } }
+.ar-ring { position: absolute; inset: 0; pointer-events: none; }
+.ar-ring i { position: absolute; width: 4px; height: 4px; margin: -2px 0 0 -2px; background: rgba(170,180,220,.16); }
+.ar-creature { position: absolute; left: 50%; top: 50%; width: 116px; height: 116px; transform: translate(-50%, -50%) scale(.72); will-change: transform; z-index: 1; }
+.cr { width: 100%; height: 100%; overflow: visible; --h: 168; image-rendering: pixelated; }
+.cr .o, .cr .m, .cr .pp { fill: #0b0d1a; }
+.cr .l { fill: hsl(var(--h) 48% 66%); }
+.cr .b { fill: hsl(var(--h) 40% 52%); }
+.cr .d { fill: hsl(var(--h) 38% 36%); }
+.cr .bl { fill: hsl(var(--h) 45% 62%); }
+.cr .a { fill: hsl(var(--h) 32% 30%); }
+.cr .hl { fill: #f1eee2; opacity: .75; }
+.cr .orb { fill: #e8dc9e; }
+.cr .ew { fill: #eeeef2; }
+.cr .ck { fill: #c98b98; }
+.cr .mi { fill: #7a2c3c; }
+.cr .tt { fill: #e8e6dc; }
+.cr .sh { fill: rgba(0,0,0,.35); }
+.cr .sw { fill: #9cc9d8; }
+.cr .vn { fill: #d9707f; }
+.cr-sweat, .cr-vein { opacity: 0; }
+.arena.sweaty .cr-sweat { opacity: 1; animation: sweat 1s steps(4) infinite; }
+.arena.veiny .cr-vein { opacity: 1; }
+@keyframes sweat { from { transform: translateY(-1px); } to { transform: translateY(3px); opacity: 0; } }
 .seat { position: absolute; transform: translate(-50%, -50%); display: grid; justify-items: center; gap: 2px; width: 96px; text-align: center; z-index: 2; transition: left .4s ease, top .4s ease; }
 .seat-av { position: relative; }
 .seat .avatar { width: 50px; height: 50px; font-size: 1.6rem; border-width: 2px; box-shadow: 0 4px 14px rgba(0,0,0,.4); }
@@ -702,18 +707,15 @@ body.calm .answer-form.shake, body.calm .score.bump, body.calm .rv.me { animatio
 @keyframes hitShake { 10% { transform: translate(-6px, -3px) rotate(-8deg); } 25% { transform: translate(6px, 2px) rotate(7deg); } 40% { transform: translate(-4px, 1px) rotate(-5deg); } 60% { transform: translate(3px, 0) rotate(3deg); } 80% { transform: translate(-1px, 0); } }
 .seat.saved .seat-av { animation: saved .5s ease-out; }
 @keyframes saved { 40% { transform: scale(1.18); filter: brightness(1.4); } }
-.splat { position: absolute; inset: -12px; pointer-events: none; background:
-  radial-gradient(circle at 50% 50%, rgba(120,255,140,.95) 0 34%, transparent 35%),
-  radial-gradient(circle at 18% 22%, rgba(120,255,140,.9) 0 12%, transparent 13%),
-  radial-gradient(circle at 84% 30%, rgba(120,255,140,.9) 0 10%, transparent 11%),
-  radial-gradient(circle at 26% 84%, rgba(120,255,140,.9) 0 9%, transparent 10%),
-  radial-gradient(circle at 80% 80%, rgba(120,255,140,.9) 0 13%, transparent 14%);
-  mix-blend-mode: normal; opacity: .85; animation: splat .35s cubic-bezier(.2,1.6,.4,1), drip 3.2s ease-in forwards; border-radius: 50%; }
+.splat { position: absolute; left: 50%; top: 50%; width: 10px; height: 10px; margin: -5px 0 0 -5px; pointer-events: none; background: #86c79a;
+  box-shadow: 10px 0 #86c79a, -10px 0 #86c79a, 0 10px #86c79a, 0 -10px #86c79a, 10px 10px #6fae83, -10px -10px #86c79a, 10px -10px #6fae83, -10px 10px #86c79a,
+    20px 0 #86c79a, -20px 0 #6fae83, 0 20px #6fae83, 0 -20px #86c79a, 26px -16px #86c79a, -24px 18px #86c79a, 18px 26px #6fae83, -18px -24px #86c79a;
+  opacity: .9; animation: splat .3s steps(3), drip 3.2s steps(8) forwards; }
 @keyframes splat { from { transform: scale(.2); } }
 @keyframes drip { 0%, 70% { opacity: .85; } 100% { opacity: 0; transform: translateY(8px); } }
 .ar-fx { position: absolute; inset: 0; pointer-events: none; z-index: 3; }
-.ar-goo { position: absolute; left: 0; top: 0; width: 26px; height: 26px; margin: -13px 0 0 -13px; border-radius: 50%;
-  background: radial-gradient(circle at 35% 35%, #eaffe8, #6dff8a 40%, #1fae4c); box-shadow: 0 0 18px #6dff8a; }
+.ar-goo { position: absolute; left: 0; top: 0; width: 24px; height: 24px; margin: -12px 0 0 -12px; background: #86c79a;
+  clip-path: polygon(25% 0, 75% 0, 75% 25%, 100% 25%, 100% 75%, 75% 75%, 75% 100%, 25% 100%, 25% 75%, 0 75%, 0 25%, 25% 25%); box-shadow: inset -6px -6px 0 #5e9a72, inset 6px 6px 0 #c4e8cc; }
 .ar-float { position: absolute; transform: translate(-50%, 0); font-weight: 700; color: #ff7a8f; text-shadow: 0 2px 8px rgba(0,0,0,.6); white-space: nowrap; animation: floatUp 1.6s ease-out forwards; }
 @keyframes floatUp { from { opacity: 0; transform: translate(-50%, 10px) scale(.6); } 15% { opacity: 1; transform: translate(-50%, 0) scale(1.15); } to { opacity: 0; transform: translate(-50%, -34px); } }
 #game.has-arena .timer { margin-top: -6px; }
@@ -722,7 +724,7 @@ body.calm .answer-form.shake, body.calm .score.bump, body.calm .rv.me { animatio
   .seat { width: 76px; }
   .seat .avatar { width: 42px; height: 42px; font-size: 1.35rem; }
   .seat-name { font-size: .72rem; max-width: 76px; }
-  .ar-creature { width: 108px; height: 108px; }
+  .ar-creature { width: 96px; height: 96px; }
 }
 body.calm .seat.turn .avatar, body.calm .seat.hit .seat-av, body.calm .splat, body.calm .arena.sweaty .cr-sweat { animation: none; }
 
@@ -741,7 +743,7 @@ body.calm .seat.turn .avatar, body.calm .seat.hit .seat-av, body.calm .splat, bo
 .av-grid button { border-radius: 0; border: 0; background: #08071a; box-shadow: inset 0 0 0 2px var(--line); }
 .av-grid button[aria-selected="true"] { box-shadow: inset 0 0 0 3px var(--gold), 0 0 16px rgba(255,210,63,.4); }
 .av-photo .avatar.sel { box-shadow: 0 0 0 3px var(--gold); }
-.arena { border-radius: 0; border: 0; margin: var(--f); box-shadow: var(--frame), inset 0 0 0 3px rgba(110,240,255,.08); background: radial-gradient(closest-side, rgba(110,240,255,.08), transparent 70%), rgba(8,7,26,.78); }
+.arena { border-radius: 0; border: 0; margin: var(--f); box-shadow: var(--frame), var(--bevel); background: var(--panel); }
 .seat .avatar { box-shadow: 0 0 0 3px var(--ink), 0 4px 0 rgba(0,0,0,.4); }
 .seat.me .avatar { box-shadow: 0 0 0 3px var(--accent), 0 4px 0 rgba(0,0,0,.4); }
 .seat.done .avatar { box-shadow: 0 0 0 3px var(--green), 0 4px 0 rgba(0,0,0,.4); }
