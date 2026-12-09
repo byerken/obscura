@@ -654,7 +654,7 @@
         html = `<div class="fb bad ${f.kind}"><span class="ico">${icon}</span><span>${f.text ? `<b>${esc(f.text)}</b>: ` : ''}${esc(f.msg)}</span>${left}
           ${rs.canAppeal ? `<button class="btn small ghost" data-act="appeal" type="button" title="The room votes after the round. If most agree, it counts as a Star.">⚖ Appeal “${esc(rs.lastRejected)}”</button>` : ''}</div>`;
         if (prevRs && JSON.stringify(prevRs.feedback) !== JSON.stringify(f)) {
-          sfx.miss(); input.select(); fxFlash('rgba(255,77,109,.22)'); shake();
+          sfx.miss(); input.select(); fxFlash('rgba(217,112,127,.14)'); shake();
           const form = $('#answerForm'); form.classList.remove('shake'); void form.offsetWidth; form.classList.add('shake');
         }
       }
@@ -848,7 +848,7 @@
     Chip.sfx.power();
     const r = b.getBoundingClientRect();
     fxNum(r.left + r.width / 2, r.top - 6, `-${p.cost}`, 'var(--gold)');
-    fxBurst(r.left + r.width / 2, r.top + r.height / 2, p.k === 'double' ? '#ff6bd6' : p.k === 'scout' ? '#ffd23f' : '#6ef0ff');
+    fxBurst(r.left + r.width / 2, r.top + r.height / 2, p.k === 'double' ? '#c98fb8' : p.k === 'scout' ? '#e3c26a' : '#8ccfdc');
     Meta.unlock('power');
     const v = S.game.view(S.me);
     if (v.rs && v.rs.powers && POWERS.every(x => v.rs.powers[x.k])) Meta.unlock('loadout');
